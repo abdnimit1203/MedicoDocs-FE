@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { toast } from 'react-hot-toast'
 import { Download, LogOut, ShieldCheck } from 'lucide-react'
 import { ApiKeySettings } from './ApiKeySettings'
+import { PhotoSpace } from './PhotoSpace'
 import { useAuth } from '@/context/AuthContext'
 import { IMedicalRecord } from '@/lib/api'
 import { clearAllChats } from '@/lib/chatStore'
@@ -19,7 +20,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-export function SettingsView({ records }: { records: IMedicalRecord[] }) {
+export function SettingsView({ records, onRecordsChanged }: { records: IMedicalRecord[]; onRecordsChanged: () => Promise<void> }) {
   const { user, dbUser, logout, resetPassword } = useAuth()
   const usesPassword = user?.providerData.some((p) => p.providerId === 'password')
 
@@ -46,15 +47,19 @@ export function SettingsView({ records }: { records: IMedicalRecord[] }) {
     <div className="max-w-3xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">Settings</h1>
 
-      {dbUser?.isAdmin && (
+      {dbUser?.isAdmin && dbUser.adminPath && (
         <Section title="Admin">
-          <p className="mb-3">See who uses MedicoDocs, how much space they take, and warn or block people.</p>
-          <Link href="/admin" className="btn-primary"><ShieldCheck className="w-4 h-4" /> Open the admin dashboard</Link>
+          <p className="mb-3">See who uses MedicoDocs, how much space they take, and message, limit or block people. Save its address as a bookmark: it cannot be guessed, so do not share it.</p>
+          <Link href={`/${dbUser.adminPath}`} prefetch={false} className="btn-primary"><ShieldCheck className="w-4 h-4" /> Open the admin dashboard</Link>
         </Section>
       )}
 
       <Section title="AI key">
         <ApiKeySettings />
+      </Section>
+
+      <Section title="Photo space">
+        <PhotoSpace records={records} onChanged={onRecordsChanged} />
       </Section>
 
       <Section title="Your data">

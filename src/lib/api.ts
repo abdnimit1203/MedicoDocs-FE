@@ -34,6 +34,7 @@ export interface IMedicalRecord {
   imageRef?: {
     url?: string
     thumbnail?: string
+    fileId?: string
     dimensions?: { width?: number; height?: number }
   }
   medicines?: IMedicineItem[]
@@ -49,7 +50,7 @@ export interface IMedicalRecord {
   updatedAt: string
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code?: string) {

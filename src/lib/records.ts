@@ -28,7 +28,7 @@ export function listPeople(records: IMedicalRecord[]): Person[] {
 export const isUnclear = (value?: string) => !!value && value.trim().startsWith('[')
 
 /** A photo with nothing typed from it. Search and the AI chat read text only, so they cannot see it. */
-export const isPhotoOnly = (r: IMedicalRecord) => !!r.imageRef?.url && !r.medicines?.length && !r.testResults?.length
+export const isPhotoOnly = (r: Pick<IMedicalRecord, 'imageRef' | 'medicines' | 'testResults'>) => !!r.imageRef?.url && !r.medicines?.length && !r.testResults?.length
 
 export const isOutOfRange = (t: ITestResultItem) => !!t.flag && /^(high|low|abnormal)/i.test(t.flag.trim())
 

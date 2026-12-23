@@ -39,7 +39,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'admin' }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (user && !authInitializing) router.replace(isAdmin ? '/admin' : '/dashboard')
+    // The admin page shows this form itself and swaps it out after sign-in.
+    if (user && !authInitializing && !isAdmin) router.replace('/dashboard')
   }, [user, authInitializing, router, isAdmin])
 
   const run = async (action: () => Promise<void>) => {

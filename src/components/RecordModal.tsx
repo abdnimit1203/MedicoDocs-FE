@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AlertTriangle, FileSearch, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, FileSearch, ImageOff, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { AiQuota } from './AiQuota'
 import { DateField } from './DateField'
 import { DocumentScanner } from './DocumentScanner'
@@ -11,7 +11,7 @@ import { MedicineReference, Notes, Paper, PrescriptionPaper, RxMark, Shown } fro
 import { useAuth } from '@/context/AuthContext'
 import { DocumentType, fetchWithAuth, IMedicalRecord, IMedicineItem, ITestResultItem, NEEDS_OWN_KEY } from '@/lib/api'
 import { formatDate, toDay } from '@/lib/dates'
-import { isOutOfRange, isUnclear } from '@/lib/records'
+import { isOutOfRange, isPhotoOnly, isUnclear } from '@/lib/records'
 import { useMedicineInfo } from '@/lib/useMedicineInfo'
 
 const RELATIONSHIPS = ['Self', 'Father', 'Mother', 'Wife', 'Husband', 'Child', 'Sibling', 'Other']
@@ -30,6 +30,7 @@ interface RecordModalProps {
   onClose: () => void
   onSave: (recordData: Partial<IMedicalRecord>) => Promise<void>
   onDelete: (id: string) => Promise<void>
+  onDeletePhoto: (id: string) => Promise<void>
   onOpenSettings: () => void
 }
 
@@ -86,7 +87,7 @@ function MedicineField({ label, className = '', ...props }: { label: string } & 
 }
 
 export function RecordModal({
-  isOpen, initialDocumentType = 'prescription', record, existingRecords = [], onClose, onSave, onDelete, onOpenSettings,
+  isOpen, initialDocumentType = 'prescription', record, existingRecords = [], onClose, onSave, onDelete, onDeletePhoto, onOpenSettings,
 }: RecordModalProps) {
   const { getToken } = useAuth()
   const [editing, setEditing] = useState(false)
@@ -124,10 +125,24 @@ export function RecordModal({
     }
   }, [existingRecords])
 
+  // A photo is uploaded as soon as it is chosen. One that never gets saved is deleted again.
+  const savedUrl = record?.imageRef?.url
+  const dropUnsaved = useCallback(async (image: Draft['imageRef']) => {
+    if (!image?.url || image.url === savedUrl) return
+    try {
+      await fetchWithAuth('/records/photos/unsaved', await getToken(), { method: 'DELETE', body: JSON.stringify(image) })
+    } catch {
+      // It only takes a little space; not worth bothering the person.
+    }
+    // getToken is recreated on every auth render but always reads the current user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedUrl])
+
   const close = useCallback(() => {
     if (dirty && !confirm('Close without saving your changes?')) return
+    if (dirty) dropUnsaved(draft.imageRef)
     onClose()
-  }, [dirty, onClose])
+  }, [dirty, onClose, dropUnsaved, draft.imageRef])
 
   useEffect(() => {
     if (!isOpen || zoomed) return
@@ -256,8 +271,24 @@ export function RecordModal({
     }
   }
 
+  const removePhoto = async () => {
+    const warning = isPhotoOnly(draft) ? `Nothing has been typed from this photo yet, so you would lose what it says. Delete it anyway?` : 'Delete this photo for good? The typed text stays.'
+    if (!record || !confirm(warning)) return
+    setBusy('delete')
+    try {
+      await onDeletePhoto(record._id)
+      toast.success('Photo deleted. The text is still here.')
+      onClose()
+    } catch (err: any) {
+      toast.error(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const goToSettings = () => {
     if (dirty && !confirm('Leave without saving this record?')) return
+    if (dirty) dropUnsaved(draft.imageRef)
     onClose()
     onOpenSettings()
   }
@@ -287,7 +318,7 @@ export function RecordModal({
               {/* The paper */}
               <div className={`p-5 space-y-3 lg:overflow-y-auto ${imageUrl ? 'lg:bg-desk/50 lg:border-r border-line' : editing ? 'pb-0' : 'hidden'}`}>
                 {editing ? (
-                  <DocumentScanner image={draft.imageRef} onChange={(imageRef) => change({ imageRef })} onZoom={() => setZoomed(true)} />
+                  <DocumentScanner image={draft.imageRef} onChange={(imageRef) => { dropUnsaved(draft.imageRef); change({ imageRef }) }} onZoom={() => setZoomed(true)} />
                 ) : imageUrl ? (
                   <button type="button" onClick={() => setZoomed(true)} aria-label="View the photo full size" className="block w-full rounded-md border border-line bg-white p-2 cursor-zoom-in">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -306,6 +337,9 @@ export function RecordModal({
                       Reading sends this photo to Google’s Gemini. On a free key, Google may keep and review it. You can type the details in yourself instead.
                     </p>
                   </>
+                )}
+                {record && !editing && !dirty && record.imageRef?.url && (
+                  <button type="button" onClick={removePhoto} disabled={!!busy || scanning} className="btn-text"><ImageOff className="w-4 h-4" /> Delete the photo, keep the text</button>
                 )}
                 {scanNote && (
                   <div role="status" className={`p-3 rounded-md border flex gap-2 text-[15px] ${scanNote.ok ? 'bg-leaf-wash border-leaf/25' : 'bg-unsure-wash border-unsure-line'}`}>
@@ -498,7 +532,9 @@ export function RecordModal({
                     type="button"
                     onClick={() => {
                       if (!record) return close()
-                      if (!dirty || confirm('Discard your changes?')) reset()
+                      if (dirty && !confirm('Discard your changes?')) return
+                      if (dirty) dropUnsaved(draft.imageRef)
+                      reset()
                     }}
                     className="btn-plain"
                   >

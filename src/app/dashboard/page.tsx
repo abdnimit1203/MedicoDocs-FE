@@ -113,6 +113,12 @@ export default function DashboardPage() {
     await load()
   }
 
+  const removePhoto = async (id: string) => {
+    const { data } = await fetchWithAuth('/records/photos', await getToken(), { method: 'DELETE', body: JSON.stringify({ recordIds: [id] }) })
+    if (data.failed) throw new Error('The photo could not be deleted. Please try again.')
+    await load()
+  }
+
   const openRecord = (record: IMedicalRecord) =>
     setOpen({ record, type: isTestReport(record) ? 'test_report' : 'prescription' })
 
@@ -138,7 +144,7 @@ export default function DashboardPage() {
             : 'max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6'
         }
       >
-        <AccountNotice />
+        <AccountNotice onOpenSettings={() => goTo('settings')} />
         {error && (
           <div role="alert" className="sheet p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
             <p>{error}</p>
@@ -150,7 +156,7 @@ export default function DashboardPage() {
           <AssistantChat userId={user.uid} records={all} onOpenRecord={openRecord} onOpenSettings={() => goTo('settings')} compact={keyboard} />
         )}
         {tab === 'trends' && <TrendsView records={all} onOpenRecord={openRecord} />}
-        {tab === 'settings' && <SettingsView records={all} />}
+        {tab === 'settings' && <SettingsView records={all} onRecordsChanged={load} />}
 
         {tab === 'records' && (
           <div className="space-y-4">
@@ -265,6 +271,7 @@ export default function DashboardPage() {
         onClose={() => setOpen(null)}
         onSave={save}
         onDelete={remove}
+        onDeletePhoto={removePhoto}
         onOpenSettings={() => goTo('settings')}
       />
     </div>

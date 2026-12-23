@@ -15,6 +15,7 @@ import {
   sendPasswordResetEmail,
 } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
+import type { Notice } from '@/components/NoticeCard'
 import { fetchWithAuth } from '@/lib/api'
 import { clearAllChats } from '@/lib/chatStore'
 import { toast } from 'react-hot-toast'
@@ -31,8 +32,11 @@ export interface IDbUser {
   isAdmin: boolean
   blocked: boolean
   blockReason: string
-  /** A message from the admin that has not been read yet. */
-  warning: { message: string; sentAt: string } | null
+  /** Where the admin page is. Only admins are told. */
+  adminPath: string | null
+  photoBytes: number
+  /** A message from the admin that has not been answered yet. */
+  notice: Notice | null
 }
 
 interface AuthContextType {
@@ -46,6 +50,8 @@ interface AuthContextType {
   registerWithEmail: (name: string, email: string, pass: string) => Promise<void>
   logout: () => Promise<void>
   getToken: () => Promise<string | null>
+  /** Reads the account again, for a new message or block. */
+  refreshAccount: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -59,6 +65,7 @@ const AuthContext = createContext<AuthContextType>({
   registerWithEmail: async () => {},
   logout: async () => {},
   getToken: async () => null,
+  refreshAccount: async () => {},
 })
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -163,6 +170,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const refreshAccount = async () => {
+    const token = await getToken()
+    if (token) setDbUser((await fetchWithAuth('/auth/me', token)).data)
+  }
+
+  // An app left open would miss a new message, so look again when the person comes back to it.
+  useEffect(() => {
+    let checkedAt = Date.now()
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - checkedAt < 60_000) return
+      checkedAt = Date.now()
+      refreshAccount().catch(() => {})
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+    // refreshAccount always acts on the current user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -176,6 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         registerWithEmail,
         logout,
         getToken,
+        refreshAccount,
       }}
     >
       {children}

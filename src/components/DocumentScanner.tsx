@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react'
 import { Camera, Loader2, RotateCw, Upload, X } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { fetchWithAuth, IMedicalRecord } from '@/lib/api'
+import { loadImage, shrinkPhoto } from '@/lib/photo'
 
 type ImageRef = NonNullable<IMedicalRecord['imageRef']>
 
@@ -11,36 +12,6 @@ interface DocumentScannerProps {
   image?: ImageRef
   onChange: (image: ImageRef) => void
   onZoom: () => void
-}
-
-const LONG_SIDE = 2000
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('This image could not be opened. Try a JPG or PNG photo.'))
-    img.src = src
-  })
-}
-
-/** Shrinks (and optionally turns) the photo so it uploads quickly on mobile data. */
-function toJpeg(img: HTMLImageElement, quarterTurn: boolean): string {
-  const scale = Math.min(1, LONG_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
-  const width = Math.round(img.naturalWidth * scale)
-  const height = Math.round(img.naturalHeight * scale)
-  const canvas = document.createElement('canvas')
-  canvas.width = quarterTurn ? height : width
-  canvas.height = quarterTurn ? width : height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Your browser could not prepare this photo.')
-  if (quarterTurn) {
-    ctx.translate(height, 0)
-    ctx.rotate(Math.PI / 2)
-  }
-  ctx.drawImage(img, 0, 0, width, height)
-  return canvas.toDataURL('image/jpeg', 0.85)
 }
 
 export function DocumentScanner({ image, onChange, onZoom }: DocumentScannerProps) {
@@ -54,10 +25,10 @@ export function DocumentScanner({ image, onChange, onZoom }: DocumentScannerProp
     setBusy(quarterTurn ? 'Turning the photo' : 'Uploading the photo')
     setError('')
     try {
-      const file = toJpeg(await loadImage(src), quarterTurn)
+      const file = shrinkPhoto(await loadImage(src), quarterTurn)
       const res = await fetchWithAuth('/records/upload-image', await getToken(), {
         method: 'POST',
-        body: JSON.stringify({ file, fileName: `document_${Date.now()}.jpg` }),
+        body: JSON.stringify({ file }),
       })
       onChange(res.data)
     } catch (err: any) {

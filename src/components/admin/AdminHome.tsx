@@ -2,22 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
-import { AlertTriangle, ArrowLeft, HardDrive, Loader2, RefreshCw, Search } from 'lucide-react'
-import { AccountPanel } from '@/components/admin/AccountPanel'
-import { AiDaysChart } from '@/components/admin/AiDaysChart'
-import { AdminAccount, AdminOverview, formatBytes, spaceOf } from '@/components/admin/types'
+import { AlertTriangle, ArrowLeft, Ban, HardDrive, Loader2, MessageSquareText, RefreshCw, Search } from 'lucide-react'
+import { AccountPanel } from './AccountPanel'
+import { AiDaysChart } from './AiDaysChart'
+import { AdminAccount, AdminOverview, AdminTool, nameOf, spaceOf } from './types'
+import { AuthForm } from '@/components/AuthForm'
 import { Navbar } from '@/components/Navbar'
 import { useAuth } from '@/context/AuthContext'
 import { fetchWithAuth } from '@/lib/api'
 import { formatDate, toDay } from '@/lib/dates'
+import { formatBytes } from '@/lib/photo'
 
 const DAY = 24 * 60 * 60 * 1000
 const FILTERS = {
   all: { label: 'Everyone', test: () => true },
-  look: { label: 'Worth a look', test: (a: AdminAccount) => a.signs.length > 0 },
-  warned: { label: 'Warned', test: (a: AdminAccount) => !!a.warning },
+  waiting: { label: 'Waiting for answer', test: (a: AdminAccount) => !!a.notice && !a.notice.answer },
+  answered: { label: 'Answered', test: (a: AdminAccount) => !!a.notice?.answer },
   blocked: { label: 'Blocked', test: (a: AdminAccount) => a.blocked },
 }
 const SORTS = {
@@ -34,27 +35,39 @@ function Badges({ account: a }: { account: AdminAccount }) {
   return (
     <>
       {a.blocked && <span className="px-2 py-0.5 rounded bg-rx text-white text-sm font-semibold">Blocked</span>}
-      {!a.blocked && a.warning && <span className="px-2 py-0.5 rounded bg-unsure-wash text-unsure text-sm font-semibold">{a.warning.seenAt ? 'Warned, read' : 'Warned'}</span>}
-      {a.signs.length > 0 && <AlertTriangle aria-label="Worth a look" className="w-4 h-4 text-unsure" />}
+      {a.notice && (
+        <span className={`px-2 py-0.5 rounded text-sm font-semibold ${a.notice.answer === 'yes' ? 'bg-leaf-wash text-leaf-dark' : 'bg-unsure-wash text-unsure'}`}>
+          {a.notice.answer === 'yes' ? 'Said yes' : a.notice.answer === 'no' ? 'Said no' : 'Waiting for answer'}
+        </span>
+      )}
+      {a.aiLimit !== null && <span className="px-2 py-0.5 rounded bg-desk text-muted text-sm font-semibold">{a.aiLimit === 0 ? 'Own key only' : `AI ${a.aiLimit} a day`}</span>}
     </>
   )
 }
 
-export default function AdminPage() {
+function Actions({ account: a, onPick }: { account: AdminAccount; onPick: (tool: AdminTool) => void }) {
+  const small = 'btn-plain !min-h-9 !px-3 !text-sm'
+  return (
+    <span className="flex gap-2">
+      <button onClick={() => onPick('message')} aria-label={`Message ${nameOf(a)}`} className={small}><MessageSquareText className="w-4 h-4" /> Message</button>
+      <button onClick={() => onPick('block')} aria-label={`${a.blocked ? 'Unblock' : 'Block'} ${nameOf(a)}`} className={small}><Ban className="w-4 h-4" /> {a.blocked ? 'Unblock' : 'Block'}</button>
+    </span>
+  )
+}
+
+/** Everyone who may need a decision, with the reason in plain words. */
+const reasonsOf = (a: AdminAccount) => [...(a.notice?.answer === 'no' ? [`Said no${a.notice.reply ? `: “${a.notice.reply}”` : ' to your message'}`] : []), ...a.signs]
+
+export function AdminHome() {
   const { user, authInitializing, getToken, logout } = useAuth()
-  const router = useRouter()
   const [data, setData] = useState<AdminOverview | null>(null)
   const [error, setError] = useState('')
   const [refused, setRefused] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<keyof typeof FILTERS>('all')
   const [sort, setSort] = useState<keyof typeof SORTS>('active')
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<{ uid: string; tool: AdminTool } | null>(null)
   const [measuring, setMeasuring] = useState('')
-
-  useEffect(() => {
-    if (!authInitializing && !user) router.replace('/admin/login')
-  }, [user, authInitializing, router])
 
   const load = useCallback(async () => {
     setError('')
@@ -70,6 +83,7 @@ export default function AdminPage() {
 
   const uid = user?.uid
   useEffect(() => {
+    setData(null)
     if (uid) load()
   }, [uid, load])
 
@@ -101,6 +115,9 @@ export default function AdminPage() {
     else toast.success('Photo space measured')
   }
 
+  if (!authInitializing && !user) return <AuthForm mode="admin" />
+
+  const look = accounts.filter((a) => !a.blocked && reasonsOf(a).length > 0)
   const sum = (pick: (a: AdminAccount) => number) => accounts.reduce((total, a) => total + pick(a), 0)
   const unmeasured = accounts.filter((a) => !a.photosCountedAt).length
   const totals = [
@@ -152,6 +169,26 @@ export default function AdminPage() {
               ))}
             </dl>
 
+            <section className="sheet overflow-hidden">
+              <h2 className="px-4 sm:px-5 py-3 text-lg font-bold border-b border-line">Needs your attention</h2>
+              {look.length === 0 ? (
+                <p className="px-4 sm:px-5 py-4 text-muted">Nothing now. Unusual use and people who answered no will show here.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {look.map((a) => (
+                    <li key={a.uid} className="px-4 sm:px-5 py-3 flex flex-wrap items-center gap-3">
+                      <AlertTriangle aria-hidden className="w-5 h-5 text-unsure shrink-0" />
+                      <div className="flex-1 min-w-52">
+                        <p className="font-semibold break-words">{nameOf(a)}</p>
+                        <p className="text-[15px] text-muted break-words">{reasonsOf(a).join('. ')}</p>
+                      </div>
+                      <Actions account={a} onPick={(tool) => setOpen({ uid: a.uid, tool })} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <section className="sheet p-4 sm:p-5">
               <h2 className="text-lg font-bold mb-2">AI requests, last 14 days</h2>
               <AiDaysChart days={data.days} />
@@ -178,22 +215,24 @@ export default function AdminPage() {
               </div>
 
               <div className="sheet overflow-hidden">
-                <div aria-hidden className="hidden md:grid grid-cols-[2.4fr_1fr_1fr_1fr_1fr] gap-4 px-4 py-2 bg-desk/70 text-sm font-semibold text-muted">
-                  <span>Person</span><span>Last active</span><span>Records</span><span>AI, 7 days</span><span>Space</span>
+                <div aria-hidden className="hidden md:grid grid-cols-[minmax(0,2.2fr)_1fr_.7fr_.7fr_.8fr_13.5rem] gap-4 px-4 py-2 bg-desk/70 text-sm font-semibold text-muted">
+                  <span>Person</span><span>Last active</span><span>Records</span><span>AI, 7 days</span><span>Space</span><span>What to do</span>
                 </div>
                 <ul className="divide-y divide-line">
                   {shown.map((a) => (
-                    <li key={a.uid}>
-                      <button onClick={() => setOpen(a.uid)} className="w-full text-left px-4 py-3 grid grid-cols-3 md:grid-cols-[2.4fr_1fr_1fr_1fr_1fr] gap-x-4 gap-y-1 md:items-center hover:bg-desk/60">
+                    <li key={a.uid} className="px-4 py-3 grid grid-cols-3 md:grid-cols-[minmax(0,2.2fr)_1fr_.7fr_.7fr_.8fr_13.5rem] gap-x-4 gap-y-1 md:items-center">
                         <span className="col-span-3 md:col-span-1 min-w-0">
-                          <span className="flex flex-wrap items-center gap-2"><span className="font-semibold truncate max-w-full">{a.name || a.email}</span><Badges account={a} /></span>
+                          <span className="flex flex-wrap items-center gap-2">
+                            <button onClick={() => setOpen({ uid: a.uid, tool: 'message' })} className="font-semibold truncate max-w-full text-left hover:underline underline-offset-4">{nameOf(a)}</button>
+                            <Badges account={a} />
+                          </span>
                           {a.name && <span className="block text-[15px] text-muted truncate">{a.email}</span>}
                         </span>
                         <span className="hidden md:block tabular-nums">{day(a.lastActiveAt)}</span>
                         <span className="tabular-nums">{a.records}<span className="md:hidden text-muted"> {a.records === 1 ? 'record' : 'records'}</span></span>
                         <span className="tabular-nums">{a.aiWeek}<span className="md:hidden text-muted"> AI</span></span>
                         <span className="tabular-nums">{formatBytes(spaceOf(a))}{!a.photosCountedAt && <span className="text-muted">+</span>}</span>
-                      </button>
+                        <span className="col-span-3 md:col-span-1 max-md:mt-2"><Actions account={a} onPick={(tool) => setOpen({ uid: a.uid, tool })} /></span>
                     </li>
                   ))}
                   {shown.length === 0 && <li className="p-5 text-muted">Nobody here.</li>}
@@ -206,7 +245,7 @@ export default function AdminPage() {
           </>
         )}
       </main>
-      {open && <AccountPanel key={open} uid={open} onClose={close} onChange={replace} />}
+      {open && data && <AccountPanel key={open.uid} uid={open.uid} tool={open.tool} sharedLimit={data.limits.sharedAi} onClose={close} onChange={replace} />}
     </div>
   )
 }
