@@ -4,7 +4,7 @@ Photograph a prescription or lab report, and keep the medicines, doses and resul
 
 **Live:** [medicodocs-ab.vercel.app](https://medicodocs-ab.vercel.app) · **API:** [MedicoDocs-BE](https://github.com/abdnimit1203/MedicoDocs-BE)
 
-![A sample handwritten prescription next to the medicines MedicoDocs typed out from it](public/og-image.png)
+![Medico Bot beside a sample handwritten prescription and the medicines typed out from it](public/share-image.png)
 
 ## What it does
 

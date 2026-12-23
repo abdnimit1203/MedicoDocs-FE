@@ -15,10 +15,10 @@ const SITE_TITLE = 'MedicoDocs by Abdullah Ibne Ali: prescriptions and lab repor
 const SITE_DESCRIPTION =
   'Photograph a prescription or lab report and keep the medicines, doses and results typed out, searchable and ready for the next doctor. Free to use.';
 const OG_IMAGE = {
-  url: '/og-image.png',
+  url: '/share-image.png',
   width: 1200,
   height: 630,
-  alt: 'A sample handwritten prescription next to the medicines MedicoDocs typed out from it',
+  alt: 'Medico Bot beside a sample handwritten prescription and the medicines typed out from it',
 };
 
 export const metadata: Metadata = {
