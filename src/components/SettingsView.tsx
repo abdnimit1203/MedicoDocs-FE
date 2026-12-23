@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { toast } from 'react-hot-toast'
 import { Download, LogOut, ShieldCheck } from 'lucide-react'
 import { ApiKeySettings } from './ApiKeySettings'
+import { askFirst } from './ConfirmDialog'
 import { PhotoSpace } from './PhotoSpace'
 import { useAuth } from '@/context/AuthContext'
 import { IMedicalRecord } from '@/lib/api'
@@ -73,8 +74,8 @@ export function SettingsView({ records, onRecordsChanged }: { records: IMedicalR
               Download all {records.length} records
             </button>
             <button
-              onClick={() => {
-                if (!confirm('Delete every saved chat in this browser?')) return
+              onClick={async () => {
+                if (!(await askFirst({ title: 'Delete all chats?', text: 'Every chat saved in this browser will be gone.', yes: 'Yes, delete all' }))) return
                 clearAllChats()
                 toast.success('Chats deleted.')
               }}

@@ -96,3 +96,7 @@
 /* Past chats, sliding in from the left on a phone */
 .drawer { animation: drawer 0.2s ease-out; }
 @keyframes drawer { from { transform: translateX(-100%); } }
+
+/* Yes or no questions */
+.confirm[open] { animation: confirm 0.14s ease-out; }
+@keyframes confirm { from { opacity: 0; transform: translateY(8px) scale(0.98); } }

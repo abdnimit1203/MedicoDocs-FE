@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { ExternalLink, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react'
+import { askFirst } from './ConfirmDialog'
 import { useAuth } from '@/context/AuthContext'
 import { AiSettings, fetchWithAuth } from '@/lib/api'
 import { formatDate, formatTime, toDay } from '@/lib/dates'
@@ -55,7 +56,7 @@ export function ApiKeySettings() {
   }
 
   const remove = async () => {
-    if (!confirm('Remove your key? MedicoDocs will go back to the shared key.')) return
+    if (!(await askFirst({ title: 'Remove your key?', text: 'MedicoDocs will go back to the shared key.', yes: 'Yes, remove' }))) return
     setBusy(true)
     try {
       const res = await fetchWithAuth('/settings/ai-key', await getToken(), { method: 'DELETE' })

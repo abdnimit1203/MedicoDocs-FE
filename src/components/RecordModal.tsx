@@ -6,6 +6,7 @@ import { AlertTriangle, FileSearch, ImageOff, Loader2, Pencil, Plus, Trash2, X }
 import { AiQuota } from './AiQuota'
 import { DateField } from './DateField'
 import { DocumentScanner } from './DocumentScanner'
+import { askFirst } from './ConfirmDialog'
 import { LightboxViewer } from './LightboxViewer'
 import { MedicineReference, Notes, Paper, PrescriptionPaper, RxMark, Shown } from './PrescriptionPaper'
 import { useAuth } from '@/context/AuthContext'
@@ -53,6 +54,8 @@ function toDraft(record: IMedicalRecord | null | undefined, type: DocumentType):
     testResults: record.testResults ?? [],
   }
 }
+
+const UNSAVED = { title: 'Leave without saving?', text: 'Your changes will be lost.', yes: 'Yes, leave', no: 'Keep editing' }
 
 /** Input that turns yellow when the scanner could not read the text. */
 function CheckedInput({ value = '', label, className = '', ...props }: { value?: string; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -138,15 +141,19 @@ export function RecordModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedUrl])
 
-  const close = useCallback(() => {
-    if (dirty && !confirm('Close without saving your changes?')) return
+  const close = useCallback(async () => {
+    if (dirty && !(await askFirst(UNSAVED))) return
     if (dirty) dropUnsaved(draft.imageRef)
     onClose()
   }, [dirty, onClose, dropUnsaved, draft.imageRef])
 
   useEffect(() => {
     if (!isOpen || zoomed) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault() // or the same key press would also close the question that `close` may ask
+      close()
+    }
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKey)
     return () => {
@@ -177,7 +184,8 @@ export function RecordModal({
 
   const scan = async () => {
     const hasTyped = isReport ? draft.testResults.length > 0 : draft.medicines.length > 0
-    if (hasTyped && !confirm(`Read the photo again? This replaces the ${isReport ? 'results' : 'medicines'} listed now.`)) return
+    const text = `This replaces the ${isReport ? 'results' : 'medicines'} listed now.`
+    if (hasTyped && !(await askFirst({ title: 'Read the photo again?', text, yes: 'Yes, read it' }))) return
     setScanning(true)
     setScanNote(null)
     try {
@@ -258,7 +266,7 @@ export function RecordModal({
   }
 
   const remove = async () => {
-    if (!record || !confirm(`Delete this ${kind}? This cannot be undone.`)) return
+    if (!record || !(await askFirst({ title: `Delete this ${kind}?`, text: 'Its photo is deleted too. This cannot be undone.', yes: 'Yes, delete' }))) return
     setBusy('delete')
     try {
       await onDelete(record._id)
@@ -272,8 +280,8 @@ export function RecordModal({
   }
 
   const removePhoto = async () => {
-    const warning = isPhotoOnly(draft) ? `Nothing has been typed from this photo yet, so you would lose what it says. Delete it anyway?` : 'Delete this photo for good? The typed text stays.'
-    if (!record || !confirm(warning)) return
+    const text = isPhotoOnly(draft) ? 'Nothing has been typed from it yet, so you would lose what it says.' : 'The typed text stays.'
+    if (!record || !(await askFirst({ title: 'Delete this photo for good?', text, yes: 'Yes, delete' }))) return
     setBusy('delete')
     try {
       await onDeletePhoto(record._id)
@@ -286,8 +294,8 @@ export function RecordModal({
     }
   }
 
-  const goToSettings = () => {
-    if (dirty && !confirm('Leave without saving this record?')) return
+  const goToSettings = async () => {
+    if (dirty && !(await askFirst(UNSAVED))) return
     if (dirty) dropUnsaved(draft.imageRef)
     onClose()
     onOpenSettings()
@@ -530,9 +538,9 @@ export function RecordModal({
                 <>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!record) return close()
-                      if (dirty && !confirm('Discard your changes?')) return
+                      if (dirty && !(await askFirst(UNSAVED))) return
                       if (dirty) dropUnsaved(draft.imageRef)
                       reset()
                     }}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { Ban, Loader2, MessageSquareText, X, Zap } from 'lucide-react'
+import { askFirst } from '@/components/ConfirmDialog'
 import { NoticeCard } from '@/components/NoticeCard'
 import { useAuth } from '@/context/AuthContext'
 import { fetchWithAuth } from '@/lib/api'
@@ -156,11 +157,12 @@ export function AccountPanel({ uid, tool: firstTool, sharedLimit, onClose, onCha
                     <textarea aria-label="Your message" placeholder="Write something they can answer with yes or no" rows={4} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} className="field" />
                     {message.trim() && (
                       <div>
-                        <p className="mb-1 text-sm text-muted">They see this on top of the app until they answer:</p>
+                        <p className="mb-1 text-sm text-muted">Preview. This stays on top of their app until they answer; the buttons only work for them.</p>
                         <NoticeCard kind={kind} message={message}>
-                          <div aria-hidden className="mt-3 flex gap-2 pointer-events-none">
-                            <span className="btn-primary">Yes, I understand</span><span className="btn-plain">No</span>
-                          </div>
+                          <p className="mt-3 flex gap-2 text-sm text-muted select-none">
+                            <span className="px-3 py-1.5 rounded-md border border-dashed border-muted/60">Yes, I understand</span>
+                            <span className="px-3 py-1.5 rounded-md border border-dashed border-muted/60">No</span>
+                          </p>
                         </NoticeCard>
                       </div>
                     )}
@@ -197,7 +199,7 @@ export function AccountPanel({ uid, tool: firstTool, sharedLimit, onClose, onCha
                           <textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="field" />
                         </label>
                         <button
-                          onClick={async () => confirm(`Block ${a.email}?`) && (await act('/block', 'POST', 'Account blocked', { message: reason })) && setReason('')}
+                          onClick={async () => (await askFirst({ title: 'Block this account?', text: a.email, yes: 'Yes, block' })) && (await act('/block', 'POST', 'Account blocked', { message: reason })) && setReason('')}
                           disabled={busy || !reason.trim()}
                           className="btn-primary"
                         >

@@ -7,6 +7,7 @@ import { toast } from 'react-hot-toast'
 import { ArrowUp, Copy, Mic, MicOff, PanelLeft, Pencil, RotateCw, Square, SquarePen } from 'lucide-react'
 import { AiQuota } from './AiQuota'
 import { Bot, BotMood } from './Bot'
+import { askFirst } from './ConfirmDialog'
 import { ChatHistory } from './ChatHistory'
 import { ModelPicker } from './ModelPicker'
 import { useAuth } from '@/context/AuthContext'
@@ -226,16 +227,17 @@ export function AssistantChat({ userId, records, onOpenRecord, onOpenSettings, c
     inputRef.current?.focus()
   }
 
-  const deleteChat = (id: string) => {
-    if (!confirm('Delete this chat?')) return
+  const deleteChat = async (id: string) => {
+    const title = chats.find((c) => c.id === id)?.messages[0]?.text.slice(0, 80)
+    if (!(await askFirst({ title: 'Delete this chat?', text: title, yes: 'Yes, delete' }))) return
     const rest = chats.filter((c) => c.id !== id)
     setChats(rest)
     saveChats(userId, rest)
     if (id === activeId) setActiveId(null)
   }
 
-  const deleteAll = () => {
-    if (!confirm('Delete every saved chat in this browser?')) return
+  const deleteAll = async () => {
+    if (!(await askFirst({ title: 'Delete all chats?', text: 'Every chat saved in this browser will be gone.', yes: 'Yes, delete all' }))) return
     setChats([])
     saveChats(userId, [])
     setActiveId(null)

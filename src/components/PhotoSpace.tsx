@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { ImageOff, Loader2 } from 'lucide-react'
+import { askFirst } from './ConfirmDialog'
 import { useAuth } from '@/context/AuthContext'
 import { fetchWithAuth, IMedicalRecord } from '@/lib/api'
 import { formatBytes } from '@/lib/photo'
@@ -45,7 +46,8 @@ export function PhotoSpace({ records, onChanged }: { records: IMedicalRecord[]; 
   const chosen = withPhoto.filter((r) => !isPhotoOnly(r) && (months === 0 || new Date(recordDate(r)) < before))
 
   const deletePhotos = async () => {
-    if (!confirm(`Delete ${chosen.length === 1 ? '1 photo' : `${chosen.length} photos`} for good? The typed medicines, results and notes stay. Keep the paper if you may need it.`)) return
+    const title = `Delete ${chosen.length === 1 ? '1 photo' : `${chosen.length} photos`} for good?`
+    if (!(await askFirst({ title, text: 'The typed medicines, results and notes stay. Keep the paper if you may need it.', yes: 'Yes, delete' }))) return
     let deleted = 0
     let freed = 0
     setDone(0)

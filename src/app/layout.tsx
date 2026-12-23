@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Anek_Bangla, Reenie_Beanie } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { AuthProvider } from '@/context/AuthContext';
 import { AUTHOR, SITE_URL } from '@/lib/site';
 import './globals.css';
@@ -82,6 +83,7 @@ export default function RootLayout({
             }}
           />
           {children}
+          <ConfirmDialog />
         </AuthProvider>
       </body>
     </html>
