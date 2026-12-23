@@ -3,7 +3,7 @@
 import React from 'react'
 import { IMedicalRecord } from '@/lib/api'
 import { formatDate } from '@/lib/dates'
-import { isOutOfRange, isTestReport, recordDate } from '@/lib/records'
+import { isOutOfRange, isPhotoOnly, isTestReport, recordDate } from '@/lib/records'
 import { FlaskConical, Pill } from 'lucide-react'
 
 interface RecordCardProps {
@@ -46,6 +46,9 @@ export function RecordCard({ record, onClick }: RecordCardProps) {
           {record.patientName}
           {place && <span className="hidden sm:inline">, {place}</span>}
         </span>
+        {isPhotoOnly(record) && (
+          <span className="mt-1 inline-block px-2 py-0.5 rounded bg-unsure-wash text-unsure text-sm font-semibold">{isReport ? 'Results' : 'Medicines'} not typed in yet</span>
+        )}
         {detail && (
           <span className="block mt-1 text-[15px] line-clamp-2">
             {isReport && outOfRange.length > 0 && <span className="text-muted">Outside range: </span>}

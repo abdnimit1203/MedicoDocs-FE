@@ -93,7 +93,20 @@ export async function fetchWithAuth(endpoint: string, token: string | null, opti
 export interface AiSettings {
   canSaveKey: boolean
   ownKey: { last4: string; status: 'active' | 'rejected'; savedAt: string } | null
-  usage: { shared: number; sharedLimit: number; own: number }
+  usage: {
+    shared: number
+    sharedLimit: number
+    own: number
+    /** Google said this key has nothing left today. It never says how much is left before that. */
+    sharedLimitHit: boolean
+    ownLimitHit: boolean
+    resetsAt: string
+  }
+}
+
+export interface MedicineInfo {
+  generic: string
+  company: string
 }
 
 export interface ChatSource {
@@ -109,6 +122,14 @@ export interface ChatRequest {
   history: { role: 'user' | 'assistant'; text: string }[]
   language: 'auto' | 'bn' | 'en'
   patientName?: string
+  model?: string
+}
+
+/** What an answer took from the key that paid for it. */
+export interface ChatCost {
+  keySource: 'own' | 'shared'
+  tokens: number
+  model?: string
 }
 
 /** Streams an answer. `onText` receives the whole answer so far, with real names put back. */
@@ -117,7 +138,7 @@ export async function streamChat(
   body: ChatRequest,
   signal: AbortSignal,
   onText: (text: string, sources: ChatSource[]) => void
-): Promise<void> {
+): Promise<ChatCost> {
   const response = await request('/assistant/stream', token, {
     method: 'POST',
     body: JSON.stringify(body),
@@ -129,7 +150,7 @@ export async function streamChat(
   let sources: ChatSource[] = []
   let text = ''
   let buffer = ''
-  let finished = false
+  let cost: ChatCost | null = null
 
   const handle = (line: string) => {
     if (!line.trim()) return
@@ -140,8 +161,10 @@ export async function streamChat(
     } else if (event.type === 'delta') {
       text += event.text
       onText(text.replace(/Person-\d+/g, (code) => names.get(code) ?? code), sources)
+    } else if (event.type === 'restart') {
+      text = ''
     } else if (event.type === 'done') {
-      finished = true
+      cost = { keySource: event.keySource, tokens: event.tokens ?? 0, model: event.model }
     } else if (event.type === 'error') {
       throw new ApiError(event.message, 502)
     }
@@ -156,6 +179,7 @@ export async function streamChat(
     lines.forEach(handle)
   }
   handle(buffer)
-  if (!finished) throw new ApiError('The answer was cut off. Please try again.', 502)
+  if (!cost) throw new ApiError('The answer was cut off. Please try again.', 502)
   if (!text) throw new ApiError('The assistant had no answer to that. Try asking in another way.', 502)
+  return cost
 }

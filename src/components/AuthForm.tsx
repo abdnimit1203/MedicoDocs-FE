@@ -23,8 +23,9 @@ const MESSAGES: Record<string, string> = {
 
 const CANCELLED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']
 
-export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
-  const isLogin = mode === 'login'
+export function AuthForm({ mode }: { mode: 'login' | 'register' | 'admin' }) {
+  const isLogin = mode !== 'register'
+  const isAdmin = mode === 'admin'
   const { user, authInitializing, loginWithEmail, loginWithGoogle, registerWithEmail, resetPassword } = useAuth()
   const router = useRouter()
 
@@ -38,8 +39,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (user && !authInitializing) router.replace('/dashboard')
-  }, [user, authInitializing, router])
+    if (user && !authInitializing) router.replace(isAdmin ? '/admin' : '/dashboard')
+  }, [user, authInitializing, router, isAdmin])
 
   const run = async (action: () => Promise<void>) => {
     setError('')
@@ -87,9 +88,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
         <div className="sheet w-full max-w-md p-6 sm:p-8 space-y-5">
           <div>
-            <h1 className="text-2xl font-bold">{isLogin ? 'Sign in' : 'Create your account'}</h1>
+            <h1 className="text-2xl font-bold">{isAdmin ? 'Admin sign in' : isLogin ? 'Sign in' : 'Create your account'}</h1>
             <p className="mt-1 text-muted">
-              {isLogin ? 'Open your family’s medical records.' : 'Free to use. You only need an email.'}
+              {isAdmin ? 'Only for people who run MedicoDocs.' : isLogin ? 'Open your family’s medical records.' : 'Free to use. You only need an email.'}
             </p>
           </div>
 
@@ -165,9 +166,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </form>
 
           <p className="text-sm text-muted">
-            {isLogin ? 'New here? ' : 'Already have an account? '}
-            <Link href={isLogin ? '/register' : '/login'} className="font-semibold text-leaf hover:underline underline-offset-4">
-              {isLogin ? 'Create an account' : 'Sign in'}
+            {isAdmin ? 'Not an admin? ' : isLogin ? 'New here? ' : 'Already have an account? '}
+            <Link href={isLogin && !isAdmin ? '/register' : '/login'} className="font-semibold text-leaf hover:underline underline-offset-4">
+              {isLogin && !isAdmin ? 'Create an account' : 'Sign in'}
             </Link>
           </p>
         </div>

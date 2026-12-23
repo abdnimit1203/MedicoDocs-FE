@@ -1,11 +1,12 @@
 import React from 'react'
 import { FaFacebook, FaGithub, FaInstagram, FaLinkedin } from 'react-icons/fa6'
+import { AUTHOR } from '@/lib/site'
 
 const LINKS = [
-  { href: 'https://www.facebook.com/abd.nimit', label: 'Facebook', Icon: FaFacebook },
-  { href: 'https://www.instagram.com/abd_nimit', label: 'Instagram', Icon: FaInstagram },
-  { href: 'https://github.com/abdnimit1203', label: 'GitHub', Icon: FaGithub },
-  { href: 'https://www.linkedin.com/in/abdullah-ibne-ali', label: 'LinkedIn', Icon: FaLinkedin },
+  { href: AUTHOR.profiles.facebook, label: 'Facebook', Icon: FaFacebook },
+  { href: AUTHOR.profiles.instagram, label: 'Instagram', Icon: FaInstagram },
+  { href: AUTHOR.profiles.github, label: 'GitHub', Icon: FaGithub },
+  { href: AUTHOR.profiles.linkedin, label: 'LinkedIn', Icon: FaLinkedin },
 ]
 
 export function Footer() {
@@ -14,8 +15,8 @@ export function Footer() {
       <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-center sm:text-left">
           MedicoDocs keeps records. It does not give medical advice. Made by{' '}
-          <a href="https://abdullah-ibne-ali.netlify.app/" target="_blank" rel="noopener noreferrer" className="font-semibold text-rx hover:underline underline-offset-4">
-            Abdullah Ibne Ali
+          <a href={AUTHOR.url} target="_blank" rel="noopener" className="font-semibold text-rx hover:underline underline-offset-4">
+            {AUTHOR.name}
           </a>
           , © {new Date().getFullYear()}
         </p>

@@ -3,8 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  /* White paper with a thin drafting grid */
   body {
-    @apply bg-desk text-ink font-sans antialiased;
+    @apply bg-white text-ink font-sans antialiased;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='%2323736A'%3E%3Cpath stroke-opacity='.055' d='M.5 0v160M32.5 0v160M64.5 0v160M96.5 0v160M128.5 0v160M0 .5h160M0 32.5h160M0 64.5h160M0 96.5h160M0 128.5h160'/%3E%3Cpath stroke-opacity='.3' d='M64.5 60v9M60 64.5h9'/%3E%3C/svg%3E");
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -66,3 +68,31 @@
   body { background: #fff; }
   .no-print { display: none !important; }
 }
+
+/* Medico Bot */
+.bot-bob, .bot-droop, .bot-blink, .bot-talk, .bot-wave { transform-box: fill-box; }
+.bot-bob { animation: bot-bob 3s ease-in-out infinite; }
+.bot-droop { transform: translateY(3px); }
+.bot-blink { transform-origin: center; animation: bot-blink 4.5s infinite; }
+.bot-look { animation: bot-look 2.4s ease-in-out infinite; }
+.bot-talk { transform-origin: center; animation: bot-talk 0.32s ease-in-out infinite alternate; }
+.bot-wave { transform-origin: 0% 100%; animation: bot-wave 0.5s ease-in-out 5 alternate; }
+.bot-dot { animation: bot-dot 1.2s ease-in-out infinite; }
+.bot-tear { animation: bot-tear 2.4s ease-in infinite; }
+@keyframes bot-bob { 50% { transform: translateY(-3px); } }
+@keyframes bot-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes bot-look { 50% { transform: translateX(-7px); } }
+@keyframes bot-talk { from { transform: scaleY(0.3); } to { transform: scaleY(1.1); } }
+@keyframes bot-wave { to { transform: rotate(14deg); } }
+@keyframes bot-dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes bot-tear { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
+
+/* Chat background: medical things drawn in thin lines */
+.chat-paper {
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%2323736A' stroke-opacity='.17' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(48 44) rotate(-35)'%3E%3Crect x='-24' y='-10' width='48' height='20' rx='10'/%3E%3Cpath d='M0-10v20M-16-5h9'/%3E%3C/g%3E%3Cpath d='M150 34h28v9h-28zM153 43v36a4 4 0 0 0 4 4h14a4 4 0 0 0 4-4V43M153 54h22M153 70h22M164 58v8M160 62h8'/%3E%3Cpath d='M22 150h22l6-14 9 30 8-22 5 6h22'/%3E%3Cpath d='M140 142v14a13 13 0 0 0 26 0v-14M153 169v8a14 14 0 0 0 28 0v-6'/%3E%3Ccircle cx='181' cy='166' r='5'/%3E%3Ccircle cx='92' cy='100' r='11'/%3E%3Cpath d='M84 92l16 16M60 206h9v-9h9v9h9v9h-9v9h-9v-9h-9zM196 206l10-10 18 18-10 10zM205 215l10-10'/%3E%3C/svg%3E");
+}
+
+/* Past chats, sliding in from the left on a phone */
+.drawer { animation: drawer 0.2s ease-out; }
+@keyframes drawer { from { transform: translateX(-100%); } }

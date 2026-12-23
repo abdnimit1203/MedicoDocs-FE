@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { FileText, LineChart, MessageSquareText, Plus, Settings } from 'lucide-react'
+import { BotMessageSquare, FileText, LineChart, Plus, Settings } from 'lucide-react'
 import { Brand } from './Brand'
 import { useAuth } from '@/context/AuthContext'
 
@@ -11,7 +11,7 @@ export type NavTab = 'records' | 'trends' | 'ask' | 'settings'
 const TABS: { id: NavTab; label: string; Icon: typeof FileText }[] = [
   { id: 'records', label: 'Records', Icon: FileText },
   { id: 'trends', label: 'Trends', Icon: LineChart },
-  { id: 'ask', label: 'Ask', Icon: MessageSquareText },
+  { id: 'ask', label: 'AI chat', Icon: BotMessageSquare },
   { id: 'settings', label: 'Settings', Icon: Settings },
 ]
 
@@ -68,15 +68,15 @@ export function Navbar({ activeTab, onTabChange, onAdd }: NavbarProps) {
       {user && onTabChange && (
         <nav
           aria-label="Main"
-          className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-4 bg-white border-t border-line pb-[env(safe-area-inset-bottom)]"
+          className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-4 gap-1 px-2 pt-1.5 bg-white border-t border-line pb-[calc(0.375rem+env(safe-area-inset-bottom))]"
         >
           {TABS.map(({ id, label, Icon }) => (
             <button
               key={id}
               onClick={() => onTabChange(id)}
               aria-current={activeTab === id ? 'page' : undefined}
-              className={`flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[13px] font-semibold border-t-[3px] -mt-px ${
-                activeTab === id ? 'border-rx text-rx' : 'border-transparent text-muted'
+              className={`flex flex-col items-center gap-0.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors ${
+                activeTab === id ? 'bg-rx text-white' : 'text-muted active:bg-rx-wash active:text-rx'
               }`}
             >
               <Icon className="w-5 h-5" />

@@ -3,18 +3,34 @@
 import React, { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle } from 'lucide-react'
 import { Footer } from '@/components/layout/Footer'
-import { PaperPrescription } from '@/components/landing/PaperPrescription'
+import { AskDemo } from '@/components/landing/AskDemo'
+import { HeroSample } from '@/components/landing/HeroSample'
 import { SmoothScroll } from '@/components/landing/SmoothScroll'
 import { Navbar } from '@/components/Navbar'
 import { useAuth } from '@/context/AuthContext'
+import { AUTHOR, SITE_URL } from '@/lib/site'
 
-const TYPED = [
-  { name: 'Paracetamol', strength: '500 mg', how: '1+1+1, after food', long: '5 days' },
-  { name: 'Omeprazole', strength: '20 mg', how: '1+0+1, before food', long: '14 days' },
-  { name: 'Losartan', strength: '50 mg', how: '1+0+0', long: null },
-]
+// Tells search engines what this is and who made it.
+const ABOUT = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'MedicoDocs',
+  alternateName: 'MedicoDocs by AB',
+  url: SITE_URL,
+  description: 'Keeps a family’s prescriptions and lab reports typed out, searchable and ready for the next doctor.',
+  applicationCategory: 'HealthApplication',
+  operatingSystem: 'Any',
+  inLanguage: 'en',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  author: {
+    '@type': 'Person',
+    name: AUTHOR.name,
+    alternateName: AUTHOR.alternateName,
+    url: AUTHOR.url,
+    sameAs: Object.values(AUTHOR.profiles),
+  },
+}
 
 const QUESTIONS = [
   {
@@ -35,31 +51,6 @@ const QUESTIONS = [
   },
 ]
 
-function TypedRecord() {
-  return (
-    <div className="bg-white rounded-lg border border-line shadow-sheet p-4 sm:p-5">
-      <p className="font-bold text-[17px]">Dr. Farhana Islam</p>
-      <p className="text-[15px] text-muted">Rahima Khatun, 14/11/2026</p>
-      <ul className="mt-2 divide-y divide-line border-t border-line text-[15px]">
-        {TYPED.map((m) => (
-          <li key={m.name} className="py-2">
-            <div className="flex justify-between gap-3">
-              <span><span className="font-semibold">{m.name}</span> {m.strength}</span>
-              {m.long && <span className="text-muted whitespace-nowrap">{m.long}</span>}
-            </div>
-            <span className="text-muted">{m.how}</span>
-            {!m.long && (
-              <span className="mt-1 flex items-center gap-1.5 px-2 py-1 rounded bg-unsure-wash text-unsure text-sm">
-                <AlertTriangle aria-hidden className="w-4 h-4 shrink-0" /> How long? Check the paper
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 export default function Home() {
   const { user, authInitializing } = useAuth()
   const router = useRouter()
@@ -70,12 +61,13 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
       <SmoothScroll />
       <Navbar />
 
       <main className="flex-1">
         {/* The paper, and what it becomes */}
-        <section className="max-w-6xl mx-auto px-4 pt-10 sm:pt-16 pb-16 sm:pb-24 grid lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-14 items-center">
+        <section data-pill-area className="max-w-6xl mx-auto px-4 pt-10 sm:pt-16 pb-16 sm:pb-24 grid lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-14 items-center">
           <div>
             <h1 className="text-[2.6rem] sm:text-6xl font-bold leading-[1.04] tracking-tight">
               Get your family’s prescriptions out of the plastic file.
@@ -90,10 +82,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="relative max-w-xl mx-auto w-full sm:pb-52 sm:pr-10">
-            <div className="-rotate-[1.4deg]"><PaperPrescription /></div>
-            <div className="relative -mt-6 ml-auto w-[88%] sm:absolute sm:mt-0 sm:bottom-0 sm:-right-2 sm:w-[18rem]"><TypedRecord /></div>
-          </div>
+          <HeroSample />
         </section>
 
         {/* Asking */}
@@ -106,18 +95,7 @@ export default function Home() {
                 the prescription or report it came from. If it is not in your records, it says so.
               </p>
             </div>
-            <div className="border border-line rounded-lg p-5 sm:p-6 text-[17px] leading-relaxed">
-              <p className="ml-auto w-fit max-w-[88%] px-4 py-2.5 rounded-lg bg-desk">আম্মুর গ্যাসের ওষুধটা কখন খেতে বলেছিল?</p>
-              <p className="mt-5">
-                ১৪/১১/২০২৬ তারিখের প্রেসক্রিপশনে <strong>Omeprazole 20 mg</strong> সকালে ১টা আর রাতে ১টা, খাবারের আগে,
-                ১৪ দিন খেতে লেখা আছে।{' '}
-                <span className="px-1.5 rounded bg-leaf-wash text-leaf-dark text-[13px] font-semibold">1</span>
-              </p>
-              <p className="mt-3 text-[15px] text-muted">
-                <span className="font-semibold text-leaf-dark">1</span> Dr. Farhana Islam, 14/11/2026
-              </p>
-              <p className="mt-5 pt-3 border-t border-line text-sm text-muted">Example conversation</p>
-            </div>
+            <AskDemo />
           </div>
         </section>
 

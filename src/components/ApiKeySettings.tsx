@@ -5,7 +5,7 @@ import { toast } from 'react-hot-toast'
 import { ExternalLink, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { AiSettings, fetchWithAuth } from '@/lib/api'
-import { formatDate } from '@/lib/dates'
+import { formatDate, formatTime, toDay } from '@/lib/dates'
 
 export function ApiKeySettings() {
   const { getToken } = useAuth()
@@ -96,9 +96,17 @@ export function ApiKeySettings() {
               {ownKey.status === 'rejected' ? 'Google stopped accepting your key' : 'Using your own key'}
             </p>
             <p className="text-[15px] text-muted">
-              Ends in <span className="font-mono text-ink">{ownKey.last4}</span>, saved {formatDate(ownKey.savedAt)}.
+              Ends in <span className="font-mono text-ink">{ownKey.last4}</span>, saved {formatDate(toDay(new Date(ownKey.savedAt)))}.
               {ownKey.status === 'active' && ` ${usage.own} requests today.`}
             </p>
+            {ownKey.status === 'active' && (
+              <p className="text-[15px]">
+                {usage.ownLimitHit && <span className="font-semibold text-unsure">Today’s limit is used up. It resets at {formatTime(usage.resetsAt)}. </span>}
+                <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener noreferrer" className="btn-text min-h-0">
+                  See your limit at Google <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </p>
+            )}
           </div>
           {canSaveKey && !showForm && <button onClick={() => setReplacing(true)} className="btn-plain">Replace</button>}
           <button onClick={remove} disabled={busy} className="btn-plain">Remove</button>
@@ -107,11 +115,14 @@ export function ApiKeySettings() {
         <div>
           <div className="flex justify-between text-[15px]">
             <span className="font-semibold">Shared key, used today</span>
-            <span className="tabular-nums text-muted">{usage.shared} of {usage.sharedLimit}</span>
+            <span className="tabular-nums text-muted">{Math.min(usage.shared, usage.sharedLimit)} of {usage.sharedLimit}</span>
           </div>
           <div className="mt-1.5 h-2 rounded-full bg-leaf-wash overflow-hidden">
             <div className="h-full bg-leaf rounded-full" style={{ width: `${sharedShare}%` }} />
           </div>
+          <p className={`mt-1.5 text-[15px] ${usage.sharedLimitHit ? 'font-semibold text-unsure' : 'text-muted'}`}>
+            {usage.sharedLimitHit ? 'Google says the shared key is used up for today. It resets' : 'Resets'} at {formatTime(usage.resetsAt)}. The shared key can run out sooner when many people use it.
+          </p>
         </div>
       )}
 
@@ -173,6 +184,10 @@ export function ApiKeySettings() {
       )}
 
       <div className="text-[15px] text-muted max-w-prose space-y-2">
+        <p>
+          Google does not tell apps how much of a free limit is left. When a key runs out, MedicoDocs says so here and shows when
+          it resets.
+        </p>
         <p>
           Your key is encrypted before it is stored and is never sent back to any browser, including yours. You can remove
           it at any time, here or in Google AI Studio.

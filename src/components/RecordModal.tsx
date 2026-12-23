@@ -2,14 +2,17 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { AlertTriangle, ExternalLink, FileSearch, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlertTriangle, FileSearch, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AiQuota } from './AiQuota'
 import { DateField } from './DateField'
 import { DocumentScanner } from './DocumentScanner'
 import { LightboxViewer } from './LightboxViewer'
+import { MedicineReference, Notes, Paper, PrescriptionPaper, RxMark, Shown } from './PrescriptionPaper'
 import { useAuth } from '@/context/AuthContext'
 import { DocumentType, fetchWithAuth, IMedicalRecord, IMedicineItem, ITestResultItem, NEEDS_OWN_KEY } from '@/lib/api'
 import { formatDate, toDay } from '@/lib/dates'
 import { isOutOfRange, isUnclear } from '@/lib/records'
+import { useMedicineInfo } from '@/lib/useMedicineInfo'
 
 const RELATIONSHIPS = ['Self', 'Father', 'Mother', 'Wife', 'Husband', 'Child', 'Sibling', 'Other']
 const FLAGS = ['NORMAL', 'HIGH', 'LOW', 'ABNORMAL']
@@ -18,15 +21,6 @@ const SPECIALTIES = [
   'ENT / Otolaryngology', 'Ophthalmology', 'Gynecology & Obstetrics', 'Psychiatry', 'Endocrinology',
   'Gastroenterology', 'Urology', 'Pulmonology', 'Rheumatology', 'Nephrology',
 ]
-
-/**
- * Opens a Google search limited to medex.com.bd. Plain outbound link only:
- * MedEx has no public API or stable search URL to link to directly.
- */
-function medicineSearchUrl(m: IMedicineItem): string {
-  const words = [m.name, m.strength].filter((w) => w?.trim() && !isUnclear(w)).join(' ')
-  return `https://www.google.com/search?q=${encodeURIComponent(`site:medex.com.bd ${words}`)}`
-}
 
 interface RecordModalProps {
   isOpen: boolean
@@ -81,8 +75,15 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-const Shown = ({ value }: { value?: string }) =>
-  isUnclear(value) ? <span className="px-1 bg-unsure-wash text-unsure font-normal">could not read, check the paper</span> : <>{value}</>
+/** A field inside a medicine, with its name always in view. */
+function MedicineField({ label, className = '', ...props }: { label: string } & React.ComponentProps<typeof CheckedInput>) {
+  return (
+    <label className={`block ${className}`}>
+      <span className="block mb-1 text-sm text-muted">{label}</span>
+      <CheckedInput label={label} {...props} />
+    </label>
+  )
+}
 
 export function RecordModal({
   isOpen, initialDocumentType = 'prescription', record, existingRecords = [], onClose, onSave, onDelete, onOpenSettings,
@@ -95,6 +96,8 @@ export function RecordModal({
   const [scanNote, setScanNote] = useState<{ ok: boolean; text: string; code?: string } | null>(null)
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null)
   const [zoomed, setZoomed] = useState(false)
+
+  const infoFor = useMedicineInfo(isOpen ? draft.medicines.map((m) => m.name ?? '') : [])
 
   const reset = useCallback(() => {
     setDraft(toDraft(record, initialDocumentType))
@@ -282,7 +285,7 @@ export function RecordModal({
           <form onSubmit={save} className="flex-1 min-h-0 flex flex-col">
             <div className={`flex-1 min-h-0 overflow-y-auto lg:overflow-hidden ${imageUrl ? 'lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''}`}>
               {/* The paper */}
-              <div className={`p-5 space-y-3 lg:overflow-y-auto ${imageUrl ? 'lg:bg-desk/50 lg:border-r border-line' : 'pb-0'}`}>
+              <div className={`p-5 space-y-3 lg:overflow-y-auto ${imageUrl ? 'lg:bg-desk/50 lg:border-r border-line' : editing ? 'pb-0' : 'hidden'}`}>
                 {editing ? (
                   <DocumentScanner image={draft.imageRef} onChange={(imageRef) => change({ imageRef })} onZoom={() => setZoomed(true)} />
                 ) : imageUrl ? (
@@ -298,6 +301,7 @@ export function RecordModal({
                       {scanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSearch className="w-4 h-4" />}
                       {scanning ? 'Reading the photo' : record ? 'Read the photo again' : 'Read the photo and fill the form'}
                     </button>
+                    <AiQuota refreshKey={scanning} onOpenSettings={goToSettings} />
                     <p className="text-sm text-muted">
                       Reading sends this photo to Google’s Gemini. On a free key, Google may keep and review it. You can type the details in yourself instead.
                     </p>
@@ -397,77 +401,62 @@ export function RecordModal({
                       </button>
                     </fieldset>
                   ) : (
-                    <fieldset>
-                      <legend className="label">Medicines</legend>
-                      <div className="divide-y divide-line border-y border-line">
-                        {draft.medicines.map((m, i) => (
-                          <div key={i} className="py-3 grid grid-cols-[1fr_1fr_2.5rem] gap-2">
-                            <CheckedInput label="Medicine name" value={m.name} onChange={(e) => changeMedicine(i, { name: e.target.value })} className="font-semibold col-span-2" />
-                            <button type="button" onClick={() => change({ medicines: draft.medicines.filter((_, n) => n !== i) })} aria-label={`Remove ${m.name || 'this medicine'}`} className="icon-btn">
-                              <X className="w-4 h-4" />
-                            </button>
-                            <CheckedInput label="Strength" placeholder="Strength, 500 mg" value={m.strength} onChange={(e) => changeMedicine(i, { strength: e.target.value })} />
-                            <CheckedInput label="How often" placeholder="How often, 1+0+1" value={m.frequency} onChange={(e) => changeMedicine(i, { frequency: e.target.value })} />
-                            <CheckedInput label="For how long" placeholder="How long, 7 days" value={m.duration} onChange={(e) => changeMedicine(i, { duration: e.target.value })} className="col-start-1" />
-                            <CheckedInput label="Instructions" placeholder="After food" value={m.instructions} onChange={(e) => changeMedicine(i, { instructions: e.target.value })} />
-                          </div>
-                        ))}
-                      </div>
-                      <button type="button" onClick={() => change({ medicines: [...draft.medicines, { name: '' }] })} className="btn-text mt-1">
-                        <Plus className="w-4 h-4" /> Add a medicine
-                      </button>
-                    </fieldset>
+                    <Paper className="p-4 sm:p-5 border-t-2 border-leaf">
+                      <fieldset>
+                        <legend className="sr-only">Medicines</legend>
+                        <div className="flex items-end justify-between">
+                          <RxMark />
+                          <span aria-hidden className="font-bold text-leaf-dark">Medicines</span>
+                        </div>
+                        <ol>
+                          {draft.medicines.map((m, i) => (
+                            <li key={i} className="py-4 border-b border-dashed border-leaf/40">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-leaf-dark text-lg tabular-nums">{i + 1}.</span>
+                                <button type="button" onClick={() => change({ medicines: draft.medicines.filter((_, n) => n !== i) })} aria-label={`Remove ${m.name || 'this medicine'}`} className="icon-btn -mr-2">
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+                                <MedicineField label="Medicine name" placeholder="Tab. Napa" value={m.name} onChange={(e) => changeMedicine(i, { name: e.target.value })} className="col-span-2 sm:col-span-4 [&_input]:font-semibold [&_input]:text-[17px]" />
+                                <MedicineField label="Strength" placeholder="500 mg" value={m.strength} onChange={(e) => changeMedicine(i, { strength: e.target.value })} className="sm:col-span-2" />
+                                <MedicineField label="How often" placeholder="1+0+1" value={m.frequency} onChange={(e) => changeMedicine(i, { frequency: e.target.value })} className="sm:col-span-2" />
+                                <MedicineField label="For how long" placeholder="7 days" value={m.duration} onChange={(e) => changeMedicine(i, { duration: e.target.value })} className="sm:col-span-2" />
+                                <MedicineField label="Instructions" placeholder="After food" value={m.instructions} onChange={(e) => changeMedicine(i, { instructions: e.target.value })} className="sm:col-span-2" />
+                              </div>
+                              <div className="mt-2"><MedicineReference medicine={m} info={infoFor(m.name)} /></div>
+                            </li>
+                          ))}
+                        </ol>
+                        <button type="button" onClick={() => change({ medicines: [...draft.medicines, { name: '' }] })} className="btn-plain w-full mt-4">
+                          <Plus className="w-4 h-4" /> Add a medicine
+                        </button>
+                      </fieldset>
+                    </Paper>
                   )}
 
                   <div>
                     <label htmlFor="r-notes" className="label">{isReport ? 'Comments on the report' : 'Diagnosis, advice and notes'}</label>
-                    <textarea id="r-notes" rows={4} value={draft.medicinesOrNotes ?? ''} onChange={(e) => change({ medicinesOrNotes: e.target.value })} className="field" />
+                    <textarea id="r-notes" rows={Math.min(14, Math.max(5, (draft.medicinesOrNotes ?? '').split('\n').length + 2))} aria-describedby="r-notes-help" placeholder={isReport ? '' : 'Diagnosis: Viral fever\nAdvice: Drink plenty of water\nTests: CBC'} value={draft.medicinesOrNotes ?? ''} onChange={(e) => change({ medicinesOrNotes: e.target.value })} className="field !text-[17px] leading-relaxed" />
+                    <p id="r-notes-help" className="mt-1 text-sm text-muted">Put each point on its own line. Start it with a word like “Diagnosis:” or “Advice:” to give it a heading.</p>
                   </div>
                 </div>
               ) : (
-                <div className="p-5 space-y-6 lg:overflow-y-auto">
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <Fact label="Patient">{draft.patientName} <span className="font-normal text-muted">({draft.relationship})</span></Fact>
-                    {draft.visitDate && <Fact label="Date">{formatDate(draft.visitDate)}</Fact>}
-                    {isReport && draft.testName && <Fact label="Test"><Shown value={draft.testName} /></Fact>}
-                    {isReport && draft.labName && <Fact label="Lab"><Shown value={draft.labName} /></Fact>}
-                    {draft.doctorName && (
-                      <Fact label="Doctor">
-                        <Shown value={draft.doctorName} />
-                        {draft.doctorSpecialty && <span className="block font-normal text-muted"><Shown value={draft.doctorSpecialty} /></span>}
-                      </Fact>
-                    )}
-                    {draft.clinicLocation && <Fact label="Hospital or chamber"><Shown value={draft.clinicLocation} /></Fact>}
-                    {draft.followUpDate && <Fact label="Follow-up">{formatDate(draft.followUpDate)}</Fact>}
-                  </dl>
-
-                  {draft.medicines.length > 0 && (
-                    <section>
-                      <h3 className="font-bold text-[17px]">Medicines</h3>
-                      <ul className="mt-1 divide-y divide-line border-y border-line">
-                        {draft.medicines.map((m, i) => (
-                          <li key={i} className="py-3 flex justify-between gap-3">
-                            <div>
-                              <p className="font-semibold text-[17px]"><Shown value={m.name} /> {m.strength && <span className="font-normal"><Shown value={m.strength} /></span>}</p>
-                              <p className="text-muted">
-                                {[m.frequency, m.instructions, m.duration].filter(Boolean).map((v, n) => (
-                                  <React.Fragment key={n}>{n > 0 && ', '}<Shown value={v} /></React.Fragment>
-                                ))}
-                              </p>
-                            </div>
-                            {!isUnclear(m.name) && (
-                              <a href={medicineSearchUrl(m)} target="_blank" rel="noopener noreferrer" className="btn-text shrink-0" aria-label={`Look up ${m.name} on MedEx`}>
-                                Look up <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
+                <div className="p-3 sm:p-5 space-y-4 bg-desk/60 lg:overflow-y-auto">
+                  {isReport ? (
+                    <dl className="sheet p-4 sm:p-5 grid grid-cols-2 gap-x-4 gap-y-3">
+                      <Fact label="Patient">{draft.patientName} <span className="font-normal text-muted">({draft.relationship})</span></Fact>
+                      {draft.visitDate && <Fact label="Date">{formatDate(draft.visitDate)}</Fact>}
+                      {draft.testName && <Fact label="Test"><Shown value={draft.testName} /></Fact>}
+                      {draft.labName && <Fact label="Lab"><Shown value={draft.labName} /></Fact>}
+                      {draft.doctorName && <Fact label="Doctor"><Shown value={draft.doctorName} /></Fact>}
+                    </dl>
+                  ) : (
+                    <PrescriptionPaper record={draft} />
                   )}
 
                   {draft.testResults.length > 0 && (
-                    <section className="overflow-x-auto">
+                    <section className="sheet px-4 sm:px-5 py-2 overflow-x-auto">
                       <table className="w-full text-left">
                         <thead className="text-sm text-muted">
                           <tr className="border-b border-line">
@@ -493,9 +482,9 @@ export function RecordModal({
                   )}
 
                   {draft.medicinesOrNotes && (
-                    <section>
-                      <h3 className="font-bold text-[17px]">Notes</h3>
-                      <p className="mt-1 whitespace-pre-line max-w-prose">{draft.medicinesOrNotes}</p>
+                    <section className="sheet p-4 sm:p-5">
+                      <h3 className="font-bold text-lg mb-3">{isReport ? 'Comments on the report' : 'Diagnosis, advice and notes'}</h3>
+                      <Notes text={draft.medicinesOrNotes} />
                     </section>
                   )}
                 </div>

@@ -1,4 +1,4 @@
-import { ChatSource } from './api'
+import { ChatCost, ChatSource } from './api'
 
 /** Chats live only in this browser. They are removed on sign-out. */
 export interface ChatMessage {
@@ -7,6 +7,7 @@ export interface ChatMessage {
   sources?: ChatSource[]
   error?: { code?: string; message: string }
   stopped?: boolean
+  cost?: ChatCost
 }
 
 export interface Conversation {

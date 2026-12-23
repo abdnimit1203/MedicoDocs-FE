@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { FileText, Loader2, Plus, Search, X } from 'lucide-react'
+import { AccountNotice } from '@/components/AccountNotice'
 import { AddTypeSelectorModal } from '@/components/AddTypeSelectorModal'
 import { AssistantChat } from '@/components/AssistantChat'
 import { MedicalTimeline } from '@/components/MedicalTimeline'
@@ -14,6 +15,7 @@ import { SettingsView } from '@/components/SettingsView'
 import { TrendsView } from '@/components/TrendsView'
 import { useAuth } from '@/context/AuthContext'
 import { DocumentType, fetchWithAuth, IMedicalRecord } from '@/lib/api'
+import { useVisibleArea } from '@/lib/useVisibleArea'
 import { isTestReport, listPeople, matchesSearch, personKey, recordDate } from '@/lib/records'
 
 const TABS: NavTab[] = ['records', 'trends', 'ask', 'settings']
@@ -55,6 +57,11 @@ export default function DashboardPage() {
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
   }, [])
+
+  // The chat fills the screen and scrolls inside itself, so the page behind it must not move.
+  const chatting = tab === 'ask'
+  const area = useVisibleArea(chatting)
+  const keyboard = chatting && !!area?.keyboard
 
   const goTo = (next: NavTab) => {
     window.location.hash = next
@@ -118,10 +125,20 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen pb-24 md:pb-10">
-      <Navbar activeTab={tab} onTabChange={goTo} onAdd={() => setChoosingType(true)} />
+    <div
+      className={chatting ? 'fixed inset-x-0 top-0 h-dvh flex flex-col overflow-hidden' : 'min-h-screen pb-24 md:pb-10'}
+      style={chatting && area ? { top: area.top, height: area.height } : undefined}
+    >
+      {!keyboard && <Navbar activeTab={tab} onTabChange={goTo} onAdd={() => setChoosingType(true)} />}
 
-      <main className={`${tab === 'ask' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto px-3 sm:px-4 py-4 sm:py-6`}>
+      <main
+        className={
+          chatting
+            ? `flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-col md:px-4 md:py-5 ${keyboard ? '' : 'max-md:pb-[calc(4.1rem+env(safe-area-inset-bottom))]'}`
+            : 'max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6'
+        }
+      >
+        <AccountNotice />
         {error && (
           <div role="alert" className="sheet p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
             <p>{error}</p>
@@ -130,7 +147,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'ask' && (
-          <AssistantChat userId={user.uid} records={all} onOpenRecord={openRecord} onOpenSettings={() => goTo('settings')} />
+          <AssistantChat userId={user.uid} records={all} onOpenRecord={openRecord} onOpenSettings={() => goTo('settings')} compact={keyboard} />
         )}
         {tab === 'trends' && <TrendsView records={all} onOpenRecord={openRecord} />}
         {tab === 'settings' && <SettingsView records={all} />}

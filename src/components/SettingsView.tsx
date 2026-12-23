@@ -1,8 +1,9 @@
 'use client'
 
 import React from 'react'
+import Link from 'next/link'
 import { toast } from 'react-hot-toast'
-import { Download, LogOut } from 'lucide-react'
+import { Download, LogOut, ShieldCheck } from 'lucide-react'
 import { ApiKeySettings } from './ApiKeySettings'
 import { useAuth } from '@/context/AuthContext'
 import { IMedicalRecord } from '@/lib/api'
@@ -19,7 +20,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function SettingsView({ records }: { records: IMedicalRecord[] }) {
-  const { user, logout, resetPassword } = useAuth()
+  const { user, dbUser, logout, resetPassword } = useAuth()
   const usesPassword = user?.providerData.some((p) => p.providerId === 'password')
 
   const download = () => {
@@ -44,6 +45,13 @@ export function SettingsView({ records }: { records: IMedicalRecord[] }) {
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">Settings</h1>
+
+      {dbUser?.isAdmin && (
+        <Section title="Admin">
+          <p className="mb-3">See who uses MedicoDocs, how much space they take, and warn or block people.</p>
+          <Link href="/admin" className="btn-primary"><ShieldCheck className="w-4 h-4" /> Open the admin dashboard</Link>
+        </Section>
+      )}
 
       <Section title="AI key">
         <ApiKeySettings />

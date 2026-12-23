@@ -28,6 +28,11 @@ export interface IDbUser {
   provider: string
   createdAt?: string
   updatedAt?: string
+  isAdmin: boolean
+  blocked: boolean
+  blockReason: string
+  /** A message from the admin that has not been read yet. */
+  warning: { message: string; sentAt: string } | null
 }
 
 interface AuthContextType {

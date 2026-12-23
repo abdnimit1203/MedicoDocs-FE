@@ -7,7 +7,7 @@ const MEDICINES = [
 ]
 
 /** A sample prescription drawn in HTML. The doctor and patient are invented. */
-export function PaperPrescription() {
+export function PaperPrescription({ active, onActive }: { active: number | null; onActive: (i: number | null) => void }) {
   return (
     <div
       role="img"
@@ -21,19 +21,19 @@ export function PaperPrescription() {
     >
       <div className="flex justify-between gap-4 border-b-2 border-leaf pb-2 text-leaf-dark leading-tight">
         <div>
-          <p className="font-bold text-base sm:text-lg">ডা. ফারহানা ইসলাম</p>
-          <p className="text-[11px] sm:text-xs">এমবিবিএস, এফসিপিএস (মেডিসিন)</p>
+          <p className="font-bold text-base sm:text-lg">Dr. Farhana Islam</p>
+          <p className="text-[11px] sm:text-xs">MBBS, FCPS (Medicine)</p>
         </div>
         <div className="text-right text-[11px] sm:text-xs">
-          <p className="font-bold">নমুনা জেনারেল হাসপাতাল</p>
-          <p>রোগী দেখার সময়: বিকাল ৫টা থেকে রাত ৯টা</p>
+          <p className="font-bold">Sample General Hospital</p>
+          <p>Visiting hours: 5:00 PM to 9:00 PM</p>
         </div>
       </div>
 
       <div className="flex justify-between gap-2 border-b border-leaf/40 py-1.5 text-[11px] sm:text-xs text-leaf-dark items-baseline">
-        <span>নাম: <span className="font-hand text-xl sm:text-2xl leading-none text-[#22324a]">Rahima Khatun</span></span>
-        <span>বয়স: <span className="font-hand text-xl sm:text-2xl leading-none text-[#22324a]">58</span></span>
-        <span>তারিখ: <span className="font-hand text-xl sm:text-2xl leading-none text-[#22324a]">14/11/26</span></span>
+        <span>Name: <span className="font-hand text-xl sm:text-2xl leading-none text-[#22324a]">Rahima Khatun</span></span>
+        <span>Age: <span className="font-hand text-xl sm:text-2xl leading-none text-[#22324a]">58</span></span>
+        <span>Date: <span className="font-hand text-xl sm:text-2xl leading-none text-[#22324a]">14/11/26</span></span>
       </div>
 
       <div className="grid grid-cols-[30%_1fr] min-h-[17rem] sm:min-h-[20rem]">
@@ -51,7 +51,14 @@ export function PaperPrescription() {
           <p className="font-serif italic font-bold text-3xl text-leaf-dark">℞</p>
           <ol className="font-hand text-[1.35rem] sm:text-[1.6rem] leading-[1.02] space-y-3 mt-1">
             {MEDICINES.map((m, i) => (
-              <li key={m.text} style={{ transform: `rotate(${[-1.2, 0.5, -0.6][i]}deg)` }}>
+              <li
+                key={m.text}
+                onMouseEnter={() => onActive(i)}
+                onMouseLeave={() => onActive(null)}
+                onClick={() => onActive(i)}
+                className={`-mx-2 px-2 rounded-sm transition-colors ${active === i ? 'bg-[#FFE680]/70' : ''}`}
+                style={{ transform: `rotate(${[-1.2, 0.5, -0.6][i]}deg)` }}
+              >
                 {i + 1}. {m.text}
                 <span className="block pl-5">
                   <span className="tracking-wide">{m.dose}</span>
