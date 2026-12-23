@@ -2,38 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body {
-  max-width: 100vw;
-  overflow-x: hidden;
+@layer base {
+  body {
+    @apply bg-desk text-ink font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.leaf.DEFAULT');
+    outline-offset: 2px;
+  }
+
+  ::selection { background: theme('colors.rx.wash'); color: theme('colors.rx.dark'); }
 }
 
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-md text-[15px] font-semibold transition-colors disabled:opacity-55 disabled:cursor-not-allowed;
+  }
+  .btn-primary { @apply btn bg-rx text-white hover:bg-rx-dark; }
+  .btn-plain { @apply btn bg-white text-ink border border-line hover:border-muted; }
+  .btn-text { @apply inline-flex items-center gap-1.5 min-h-9 px-1 text-sm font-semibold text-leaf hover:text-leaf-dark hover:underline underline-offset-4; }
+  .field {
+    @apply w-full min-h-11 px-3 py-2 bg-white border border-line rounded-md text-base sm:text-[15px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-leaf focus:ring-2 focus:ring-leaf/20;
+  }
+  select.field { @apply h-11 py-0; }
+  .label { @apply block mb-1 text-sm font-semibold text-ink; }
+  .sheet { @apply bg-white border border-line rounded-lg; }
+  .icon-btn { @apply inline-flex items-center justify-center w-10 h-10 rounded-md text-muted hover:text-ink hover:bg-desk transition-colors shrink-0; }
 }
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+@layer utilities {
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
-/* Subtle Medical Red/Pink Stripe Pattern for Accents */
-.bg-medical-stripes {
-  background-image: linear-gradient(
-    135deg,
-    rgba(143, 29, 44, 0.035) 25%,
-    transparent 25%,
-    transparent 50%,
-    rgba(143, 29, 44, 0.035) 50%,
-    rgba(143, 29, 44, 0.035) 75%,
-    transparent 75%,
-    transparent
-  );
-  background-size: 24px 24px;
+/* Chat answers (rendered markdown) */
+.answer > * + * { margin-top: 0.65em; }
+.answer ul { list-style: disc; padding-left: 1.25em; }
+.answer ol { list-style: decimal; padding-left: 1.4em; }
+.answer li + li { margin-top: 0.25em; }
+.answer h1, .answer h2, .answer h3 { font-weight: 700; }
+.answer .table-scroll { overflow-x: auto; }
+.answer table { border-collapse: collapse; min-width: 100%; font-size: 0.94em; }
+.answer th, .answer td { border-bottom: 1px solid theme('colors.line'); padding: 6px 14px 6px 0; text-align: left; vertical-align: top; }
+.answer th { color: theme('colors.muted'); font-weight: 600; }
+
+/* Date picker, matched to the form fields */
+.react-datepicker-wrapper { width: 100%; }
+.react-datepicker-popper { z-index: 60; }
+.react-datepicker { font-family: inherit; border-color: theme('colors.line'); }
+.react-datepicker__header { background: theme('colors.desk'); border-color: theme('colors.line'); }
+.react-datepicker__day--selected, .react-datepicker__day--selected:hover { background: theme('colors.rx.DEFAULT'); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-body {
-  background-color: #F8F9F7;
-  color: #17201D;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  -webkit-tap-highlight-color: transparent;
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff; }
+  .no-print { display: none !important; }
 }

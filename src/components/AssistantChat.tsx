@@ -1,188 +1,398 @@
 'use client'
 
-import React, { useState, useRef, useEffect } from 'react'
-import { useAuth } from '@/context/AuthContext'
-import { fetchWithAuth } from '@/lib/api'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { toast } from 'react-hot-toast'
-import { Send, Sparkles, Loader2, User as UserIcon } from 'lucide-react'
+import { ArrowUp, Copy, History, Pencil, Plus, RotateCw, Square, Trash2, X } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
+import { ChatRequest, ChatSource, IMedicalRecord, NEEDS_OWN_KEY, streamChat } from '@/lib/api'
+import { ChatMessage, Conversation, loadChats, saveChats } from '@/lib/chatStore'
+import { formatDate } from '@/lib/dates'
+import { isTestReport, listPeople } from '@/lib/records'
 
-interface ChatMessage {
-  role: 'user' | 'assistant'
-  text: string
+const MAX_LENGTH = 2000
+
+interface AssistantChatProps {
+  userId: string
+  records: IMedicalRecord[]
+  onOpenRecord: (record: IMedicalRecord) => void
+  onOpenSettings: () => void
 }
 
-const STARTER_PROMPTS = [
-  'Show me my recent prescriptions',
-  'What medicines were prescribed recently?',
-  'What tests have I done recently?',
-  'How have my test values changed over time?',
-  'Summarize my recent medical history',
-]
+const citedRefs = (text: string) => new Set([...text.matchAll(/\[(R\d+)\]/g)].map((m) => m[1]))
+const withoutRefs = (text: string) => text.replace(/\s?\[R\d+\]/g, '')
 
-export function AssistantChat() {
+function Answer({ message, onOpen }: { message: ChatMessage; onOpen: (source: ChatSource) => void }) {
+  const sources = message.sources ?? []
+  const cited = citedRefs(message.text)
+  const used = sources.filter((s) => cited.has(s.ref))
+  // Turn [R1] into a link the renderer below draws as a small numbered button.
+  const markdown = message.text.replace(/\[(R\d+)\](?!\()/g, (whole, ref) =>
+    sources.some((s) => s.ref === ref) ? `[${ref}](#${ref})` : ''
+  )
+
+  return (
+    <div className="space-y-3">
+      <div className="answer text-[17px] leading-relaxed">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          // Never load images or follow links the model writes: a scanned page could plant them.
+          disallowedElements={['img']}
+          components={{
+            a: ({ href, children }) => {
+              const source = sources.find((s) => `#${s.ref}` === href)
+              if (!source) return <>{children}</>
+              return (
+                <button
+                  type="button"
+                  onClick={() => onOpen(source)}
+                  title={`${source.title}, ${formatDate(source.date)}`}
+                  aria-label={`Open source: ${source.title}, ${formatDate(source.date)}`}
+                  className="mx-0.5 px-1.5 rounded bg-leaf-wash text-leaf-dark text-[13px] font-semibold align-[0.1em] hover:bg-leaf hover:text-white"
+                >
+                  {source.ref.slice(1)}
+                </button>
+              )
+            },
+            table: ({ children }) => (
+              <div className="table-scroll">
+                <table>{children}</table>
+              </div>
+            ),
+          }}
+        >
+          {markdown}
+        </ReactMarkdown>
+      </div>
+
+      {used.length > 0 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+          {used.map((s) => (
+            <li key={s.ref}>
+              <button type="button" onClick={() => onOpen(s)} className="text-left text-muted hover:text-leaf-dark hover:underline underline-offset-4">
+                <span className="font-semibold text-leaf-dark">{s.ref.slice(1)}</span> {s.title}, {formatDate(s.date)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+export function AssistantChat({ userId, records, onOpenRecord, onOpenSettings }: AssistantChatProps) {
   const { getToken } = useAuth()
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [chats, setChats] = useState<Conversation[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
   const [input, setInput] = useState('')
-  const [isSending, setIsSending] = useState(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const [person, setPerson] = useState('')
+  const [language, setLanguage] = useState<ChatRequest['language']>('auto')
+  const [streaming, setStreaming] = useState<ChatMessage | null>(null)
+
+  const abortRef = useRef<AbortController | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const followRef = useRef(true)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isSending])
+    setChats(loadChats(userId))
+    return () => abortRef.current?.abort()
+  }, [userId])
 
-  const sendMessage = async (text: string) => {
-    const trimmed = text.trim()
-    if (!trimmed || isSending) return
+  const messages = chats.find((c) => c.id === activeId)?.messages ?? []
+  const people = useMemo(() => listPeople(records), [records])
 
-    setMessages((prev) => [...prev, { role: 'user', text: trimmed }])
+  const starters = useMemo(() => {
+    const list: string[] = []
+    const prescription = records.find((r) => !isTestReport(r) && r.medicines?.length)
+    const report = records.find(isTestReport)
+    if (prescription) {
+      list.push(`What is each medicine on ${prescription.patientName}'s last prescription for?`)
+      list.push(`${prescription.patientName} শেষ প্রেসক্রিপশনে কোন ওষুধ কখন খেতে বলেছে?`)
+    }
+    if (report) list.push(`Which results were outside the range in ${report.patientName}'s ${report.testName || 'last test report'}?`)
+    if (records.length > 1) list.push('Summarise the medical history for a new doctor')
+    return list
+  }, [records])
+
+  // Follow the answer as it grows, unless the reader has scrolled up.
+  useEffect(() => {
+    const box = scrollRef.current
+    if (box && followRef.current) box.scrollTop = box.scrollHeight
+  }, [messages.length, streaming, activeId])
+
+  useEffect(() => {
+    const box = inputRef.current
+    if (!box) return
+    box.style.height = 'auto'
+    box.style.height = `${Math.min(box.scrollHeight, 180)}px`
+  }, [input])
+
+  const store = (id: string, next: ChatMessage[]) =>
+    setChats((prev) => {
+      const updated = [{ id, messages: next, updatedAt: Date.now() }, ...prev.filter((c) => c.id !== id)]
+      saveChats(userId, updated)
+      return updated
+    })
+
+  /** Asks `text`, with `before` as the conversation so far. */
+  const ask = async (text: string, before: ChatMessage[]) => {
+    const question = text.trim()
+    if (!question || streaming) return
+    const id = activeId ?? crypto.randomUUID()
+    const asked: ChatMessage[] = [...before, { role: 'user', text: question }]
+    setActiveId(id)
     setInput('')
-    setIsSending(true)
+    followRef.current = true
+    store(id, asked)
+
+    const abort = new AbortController()
+    abortRef.current = abort
+    const answer: ChatMessage = { role: 'assistant', text: '' }
+    setStreaming({ ...answer })
 
     try {
-      const token = await getToken()
-      const response = await fetchWithAuth('/assistant/chat', token, {
-        method: 'POST',
-        body: JSON.stringify({ message: trimmed }),
-      })
-
-      if (response.success && response.data?.answer) {
-        setMessages((prev) => [...prev, { role: 'assistant', text: response.data.answer }])
-      } else {
-        throw new Error(response.error?.message || 'The assistant did not return a valid response.')
-      }
+      await streamChat(
+        await getToken(),
+        {
+          message: question,
+          history: before.filter((m) => m.text).map(({ role, text }) => ({ role, text })).slice(-8),
+          language,
+          patientName: person || undefined,
+        },
+        abort.signal,
+        (soFar, sources) => {
+          answer.text = soFar
+          answer.sources = sources
+          setStreaming({ ...answer })
+        }
+      )
     } catch (err: any) {
-      const errText = err.message || 'Failed to reach the AI Assistant.'
-      toast.error(errText)
-      setMessages((prev) => [...prev, { role: 'assistant', text: `⚠️ ${errText}` }])
-    } finally {
-      setIsSending(false)
+      if (abort.signal.aborted) answer.stopped = true
+      else answer.error = { code: err.code, message: err.message || 'Something went wrong. Please try again.' }
+    }
+    store(id, [...asked, answer])
+    setStreaming(null)
+    abortRef.current = null
+  }
+
+  const newChat = () => {
+    abortRef.current?.abort()
+    setActiveId(null)
+    setShowHistory(false)
+    inputRef.current?.focus()
+  }
+
+  const deleteChat = (id: string) => {
+    const rest = chats.filter((c) => c.id !== id)
+    setChats(rest)
+    saveChats(userId, rest)
+    if (id === activeId) setActiveId(null)
+  }
+
+  const openSource = (source: ChatSource) => {
+    const record = records.find((r) => r._id === source.recordId)
+    if (record) onOpenRecord(record)
+    else toast.error('That record has been deleted.')
+  }
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(withoutRefs(text))
+      toast.success('Copied')
+    } catch {
+      toast.error('Your browser did not allow copying.')
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    sendMessage(input)
-  }
+  const lastQuestion = messages.map((m) => m.role).lastIndexOf('user')
+  const beforeLast = messages.slice(0, Math.max(lastQuestion, 0))
+  const shown = streaming ? [...messages, streaming] : messages
+
+  const historyList = (
+    <ul className="divide-y divide-line">
+      {chats.map((c) => (
+        <li key={c.id} className={`flex items-center ${c.id === activeId ? 'bg-leaf-wash' : ''}`}>
+          <button
+            onClick={() => { if (!streaming) { setActiveId(c.id); setShowHistory(false) } }}
+            disabled={!!streaming}
+            className="flex-1 min-w-0 px-4 py-3 text-left hover:bg-desk/60"
+          >
+            <span className="block text-[15px] font-semibold truncate">{c.messages[0]?.text}</span>
+            <span className="block text-sm text-muted">{formatDate(new Date(c.updatedAt).toISOString())}</span>
+          </button>
+          <button onClick={() => deleteChat(c.id)} disabled={!!streaming} aria-label="Delete this chat" className="icon-btn mr-1">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </li>
+      ))}
+      {chats.length === 0 && <li className="px-4 py-4 text-[15px] text-muted">Your past chats will show here.</li>}
+    </ul>
+  )
 
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl shadow-xs flex flex-col h-[70vh] sm:h-[75vh] w-full max-w-full overflow-hidden">
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-200 bg-[#F8F9F7] flex items-center gap-2 shrink-0">
-        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#8F1D2C] to-[#3B988E] flex items-center justify-center shrink-0">
-          <Sparkles className="w-4 h-4 text-white" />
+    <div className="sheet grid lg:grid-cols-[17rem_1fr] h-[calc(100dvh-10rem)] md:h-[calc(100dvh-7rem)] min-h-[26rem] overflow-hidden">
+      <aside className="hidden lg:flex flex-col border-r border-line min-h-0">
+        <div className="p-3 border-b border-line">
+          <button onClick={newChat} className="btn-plain w-full"><Plus className="w-4 h-4" /> New chat</button>
         </div>
-        <div className="min-w-0">
-          <h2 className="font-bold text-sm text-[#17201D]">AI Medical Assistant</h2>
-          <p className="text-[10px] text-[#68736F]">Answers only from your own stored MedicoDocs records</p>
-        </div>
-      </div>
+        <div className="flex-1 overflow-y-auto">{historyList}</div>
+      </aside>
 
-      {/* Message list */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0">
-        {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center gap-4 px-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#F8E9EC] text-[#8F1D2C] flex items-center justify-center">
-              <Sparkles className="w-7 h-7" />
+      <div className="flex flex-col min-h-0 min-w-0 relative">
+        <div className="flex items-center gap-2 px-3 sm:px-5 py-2 border-b border-line">
+          <label className="flex items-center gap-2 min-w-0 text-[15px]">
+            <span className="text-muted hidden sm:inline">About</span>
+            <select aria-label="Whose records to use" value={person} onChange={(e) => setPerson(e.target.value)} className="field min-w-0 truncate">
+              <option value="">Everyone</option>
+              {people.map((p) => <option key={p.key} value={p.name}>{p.name}</option>)}
+            </select>
+          </label>
+          <select aria-label="Answer language" value={language} onChange={(e) => setLanguage(e.target.value as ChatRequest['language'])} className="field w-auto">
+            <option value="auto">Same language</option>
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+          </select>
+          <div className="lg:hidden flex ml-auto">
+            <button onClick={() => setShowHistory(true)} aria-label="Past chats" className="icon-btn"><History className="w-5 h-5" /></button>
+            <button onClick={newChat} aria-label="New chat" className="icon-btn"><Plus className="w-5 h-5" /></button>
+          </div>
+        </div>
+
+        {showHistory && (
+          <div className="lg:hidden absolute inset-0 z-10 bg-white flex flex-col">
+            <div className="flex items-center justify-between pl-4 pr-1 py-1.5 border-b border-line">
+              <h2 className="font-bold text-lg">Past chats</h2>
+              <button onClick={() => setShowHistory(false)} aria-label="Close" className="icon-btn"><X className="w-5 h-5" /></button>
             </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-[#17201D]">Ask about your medical records</h3>
-              <p className="text-xs text-[#68736F] max-w-xs">
-                I can only answer using your own prescriptions and test reports stored in MedicoDocs.
+            <div className="overflow-y-auto">{historyList}</div>
+          </div>
+        )}
+
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const box = e.currentTarget
+            followRef.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60
+          }}
+          className="flex-1 overflow-y-auto px-4 sm:px-6 py-5"
+        >
+          {shown.length === 0 ? (
+            <div className="max-w-2xl mx-auto sm:pt-8">
+              <h1 className="text-2xl font-bold">Ask about your family’s records</h1>
+              <p className="mt-2 text-muted">
+                Answers come only from what you have saved here, in English or বাংলা. Each one links to the record it came
+                from, so you can check it against the paper.
+              </p>
+              {starters.length > 0 ? (
+                <ul className="mt-6 border-y border-line divide-y divide-line">
+                  {starters.map((s) => (
+                    <li key={s}>
+                      <button onClick={() => ask(s, [])} className="w-full py-3 text-left text-[17px] text-leaf-dark hover:underline underline-offset-4">{s}</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-6">Add a prescription or test report first, then come back to ask about it.</p>
+              )}
+              <p className="mt-6 text-[15px] text-muted">
+                Your question and the matching records go to Google’s Gemini to be answered. Saved patient names are replaced
+                with codes first. On a free key Google may keep and review what is sent, so leave out anything you would not
+                want read.
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5 justify-center max-w-md">
-              {STARTER_PROMPTS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => sendMessage(p)}
-                  className="px-3 py-1.5 rounded-full border border-slate-200 bg-[#F8F9F7] hover:bg-[#F8E9EC] hover:border-[#8F1D2C]/40 hover:text-[#8F1D2C] text-[11px] font-semibold text-[#68736F] transition-all"
-                >
-                  {p}
-                </button>
-              ))}
+          ) : (
+            <div className="max-w-2xl mx-auto space-y-6" aria-live="polite" aria-busy={!!streaming}>
+              {shown.map((m, i) => {
+                const isLast = i === shown.length - 1
+                if (m.role === 'user') {
+                  return (
+                    <div key={i} className="flex justify-end items-start gap-1">
+                      {i === lastQuestion && !streaming && (
+                        <button
+                          onClick={() => {
+                            setInput(m.text)
+                            store(activeId!, beforeLast)
+                            inputRef.current?.focus()
+                          }}
+                          aria-label="Edit this question"
+                          className="icon-btn"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+                      <p className="max-w-[85%] px-4 py-2.5 rounded-lg bg-desk text-[17px] whitespace-pre-line break-words">{m.text}</p>
+                    </div>
+                  )
+                }
+                return (
+                  <div key={i} className="space-y-2">
+                    {m.text && <Answer message={m} onOpen={openSource} />}
+                    {streaming && isLast && !m.text && <p className="text-muted animate-pulse">Reading your records</p>}
+                    {m.stopped && <p className="text-[15px] text-muted">You stopped this answer.</p>}
+                    {m.error && (
+                      <div role="alert" className="p-4 rounded-md bg-unsure-wash border border-unsure-line">
+                        <p>{m.error.message}</p>
+                        {m.error.code && NEEDS_OWN_KEY.includes(m.error.code) && (
+                          <button onClick={onOpenSettings} className="btn-plain mt-3">Go to AI key settings</button>
+                        )}
+                      </div>
+                    )}
+                    {!(streaming && isLast) && (
+                      <div className="flex gap-4">
+                        {m.text && (
+                          <button onClick={() => copy(m.text)} className="btn-text"><Copy className="w-4 h-4" /> Copy</button>
+                        )}
+                        {isLast && lastQuestion >= 0 && (
+                          <button onClick={() => ask(messages[lastQuestion].text, beforeLast)} className="btn-text">
+                            <RotateCw className="w-4 h-4" /> Ask again
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
-          </div>
-        ) : (
-          <>
-            {messages.map((m, idx) => (
-              <div
-                key={idx}
-                className={`flex items-start gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                {m.role === 'assistant' && (
-                  <div className="w-6 h-6 rounded-lg bg-[#F8E9EC] text-[#8F1D2C] flex items-center justify-center shrink-0 mt-0.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
-                    m.role === 'user'
-                      ? 'bg-[#8F1D2C] text-white rounded-br-sm'
-                      : 'bg-[#F8F9F7] border border-slate-200 text-[#17201D] rounded-bl-sm'
-                  }`}
-                >
-                  {m.text}
-                </div>
-                {m.role === 'user' && (
-                  <div className="w-6 h-6 rounded-lg bg-slate-100 text-[#68736F] flex items-center justify-center shrink-0 mt-0.5">
-                    <UserIcon className="w-3.5 h-3.5" />
-                  </div>
-                )}
-              </div>
-            ))}
-            {isSending && (
-              <div className="flex items-start gap-2 justify-start">
-                <div className="w-6 h-6 rounded-lg bg-[#F8E9EC] text-[#8F1D2C] flex items-center justify-center shrink-0">
-                  <Sparkles className="w-3.5 h-3.5" />
-                </div>
-                <div className="px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-[#F8F9F7] border border-slate-200 flex items-center gap-1.5">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8F1D2C]" />
-                  <span className="text-xs text-[#68736F]">Thinking...</span>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-        <div ref={bottomRef} />
-      </div>
-
-      {/* Compact starter chips once the conversation has started */}
-      {messages.length > 0 && (
-        <div className="px-3 pt-2 flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-          {STARTER_PROMPTS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => sendMessage(p)}
-              disabled={isSending}
-              className="px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-[#F8E9EC] hover:border-[#8F1D2C]/40 hover:text-[#8F1D2C] text-[10px] font-semibold text-[#68736F] transition-all shrink-0 disabled:opacity-50"
-            >
-              {p}
-            </button>
-          ))}
+          )}
         </div>
-      )}
 
-      {/* Input box */}
-      <form onSubmit={handleSubmit} className="p-3 border-t border-slate-200 flex items-center gap-2 shrink-0">
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about your prescriptions, medicines, or test reports..."
-          disabled={isSending}
-          className="flex-1 min-w-0 px-3.5 py-2.5 bg-white border border-slate-300 rounded-full text-xs sm:text-sm text-[#17201D] focus:outline-none focus:border-[#8F1D2C] disabled:opacity-60"
-        />
-        <button
-          type="submit"
-          disabled={isSending || !input.trim()}
-          className="w-10 h-10 rounded-full bg-[#8F1D2C] hover:bg-[#741522] disabled:opacity-50 disabled:hover:bg-[#8F1D2C] text-white flex items-center justify-center shrink-0 transition-all"
-          aria-label="Send"
+        <form
+          onSubmit={(e) => { e.preventDefault(); ask(input, messages) }}
+          className="border-t border-line px-3 sm:px-6 pt-3 pb-2"
         >
-          {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-        </button>
-      </form>
+          <div className="max-w-2xl mx-auto flex items-end gap-2">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              maxLength={MAX_LENGTH}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  ask(input, messages)
+                }
+              }}
+              aria-label="Your question"
+              placeholder="Ask in English or বাংলা"
+              className="field resize-none text-[17px] leading-snug"
+            />
+            {streaming ? (
+              <button type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop" className="btn-plain w-11 px-0 shrink-0">
+                <Square className="w-4 h-4 fill-current" />
+              </button>
+            ) : (
+              <button type="submit" disabled={!input.trim()} aria-label="Send" className="btn-primary w-11 px-0 shrink-0">
+                <ArrowUp className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+          <p className="max-w-2xl mx-auto mt-1.5 text-sm text-muted">Can make mistakes. Ask your doctor before changing any medicine.</p>
+        </form>
+      </div>
     </div>
   )
 }

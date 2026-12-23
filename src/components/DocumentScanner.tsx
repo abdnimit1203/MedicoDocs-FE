@@ -1,237 +1,116 @@
 'use client'
 
-import React, { useState, useRef } from 'react'
+import React, { useRef, useState } from 'react'
+import { Camera, Loader2, RotateCw, Upload, X } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
-import { fetchWithAuth } from '@/lib/api'
-import { toast } from 'react-hot-toast'
-import { Camera, Upload, RotateCw, Check, X, Loader2, AlertCircle } from 'lucide-react'
+import { fetchWithAuth, IMedicalRecord } from '@/lib/api'
+
+type ImageRef = NonNullable<IMedicalRecord['imageRef']>
 
 interface DocumentScannerProps {
-  initialImage?: {
-    url?: string
-    thumbnail?: string
-    dimensions?: { width?: number; height?: number }
-  }
-  onImageCaptured: (imageRef: {
-    url: string
-    thumbnail: string
-    dimensions: { width: number; height: number }
-  }) => void
+  image?: ImageRef
+  onChange: (image: ImageRef) => void
+  onZoom: () => void
 }
 
-export function DocumentScanner({ initialImage, onImageCaptured }: DocumentScannerProps) {
+const LONG_SIDE = 2000
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('This image could not be opened. Try a JPG or PNG photo.'))
+    img.src = src
+  })
+}
+
+/** Shrinks (and optionally turns) the photo so it uploads quickly on mobile data. */
+function toJpeg(img: HTMLImageElement, quarterTurn: boolean): string {
+  const scale = Math.min(1, LONG_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
+  const width = Math.round(img.naturalWidth * scale)
+  const height = Math.round(img.naturalHeight * scale)
+  const canvas = document.createElement('canvas')
+  canvas.width = quarterTurn ? height : width
+  canvas.height = quarterTurn ? width : height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Your browser could not prepare this photo.')
+  if (quarterTurn) {
+    ctx.translate(height, 0)
+    ctx.rotate(Math.PI / 2)
+  }
+  ctx.drawImage(img, 0, 0, width, height)
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
+
+export function DocumentScanner({ image, onChange, onZoom }: DocumentScannerProps) {
   const { getToken } = useAuth()
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
 
-  const [imageSrc, setImageSrc] = useState<string | null>(initialImage?.url || null)
-  const [thumbnailSrc, setThumbnailSrc] = useState<string | null>(initialImage?.thumbnail || null)
-  const [rotation, setRotation] = useState(0)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
-
-  const handleFileSelected = async (file: File) => {
-    if (!file || !file.type.startsWith('image/')) return
-    setIsProcessing(true)
-    setUploadError(null)
-
+  const upload = async (src: string, quarterTurn: boolean) => {
+    setBusy(quarterTurn ? 'Turning the photo' : 'Uploading the photo')
+    setError('')
     try {
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        const img = new Image()
-        img.onload = () => {
-          processAndUploadImage(img, 0)
-        }
-        img.src = e.target?.result as string
-      }
-      reader.readAsDataURL(file)
-    } catch (err: any) {
-      console.error('Image processing failed:', err)
-      setUploadError(err.message || 'Failed to read image file.')
-      setIsProcessing(false)
-    }
-  }
-
-  const processAndUploadImage = async (img: HTMLImageElement, angle: number) => {
-    try {
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')
-      if (!ctx) throw new Error('Could not create canvas context.')
-
-      const MAX_WIDTH = 1200
-      const MAX_HEIGHT = 1600
-      let width = img.width
-      let height = img.height
-
-      if (width > height) {
-        if (width > MAX_WIDTH) {
-          height = Math.round((height * MAX_WIDTH) / width)
-          width = MAX_WIDTH
-        }
-      } else {
-        if (height > MAX_HEIGHT) {
-          width = Math.round((width * MAX_HEIGHT) / height)
-          height = MAX_HEIGHT
-        }
-      }
-
-      canvas.width = width
-      canvas.height = height
-
-      if (angle !== 0) {
-        ctx.translate(canvas.width / 2, canvas.height / 2)
-        ctx.rotate((angle * Math.PI) / 180)
-        ctx.drawImage(img, -width / 2, -height / 2, width, height)
-      } else {
-        ctx.drawImage(img, 0, 0, width, height)
-      }
-
-      const fullQualityUrl = canvas.toDataURL('image/jpeg', 0.85)
-
-      // Upload base64 compressed image to ImageKit via backend endpoint
-      const token = await getToken()
-      const uploadRes = await fetchWithAuth('/records/upload-image', token, {
+      const file = toJpeg(await loadImage(src), quarterTurn)
+      const res = await fetchWithAuth('/records/upload-image', await getToken(), {
         method: 'POST',
-        body: JSON.stringify({
-          file: fullQualityUrl,
-          fileName: `prescription_${Date.now()}.jpg`,
-        }),
+        body: JSON.stringify({ file, fileName: `document_${Date.now()}.jpg` }),
       })
-
-      if (uploadRes.success && uploadRes.data?.url) {
-        const ikData = uploadRes.data
-        setImageSrc(ikData.url)
-        setThumbnailSrc(ikData.thumbnail || ikData.url)
-        onImageCaptured({
-          url: ikData.url,
-          thumbnail: ikData.thumbnail || ikData.url,
-          dimensions: ikData.dimensions || { width, height },
-        })
-        toast.success('Document image uploaded to ImageKit!')
-      } else {
-        throw new Error(uploadRes.error?.message || 'ImageKit upload failed.')
-      }
+      onChange(res.data)
     } catch (err: any) {
-      console.error('ImageKit upload error:', err)
-      const errText = err.message || 'Failed to upload image to ImageKit cloud CDN.'
-      setUploadError(errText)
-      toast.error(errText)
-      setImageSrc(null)
-      setThumbnailSrc(null)
-      onImageCaptured({ url: '', thumbnail: '', dimensions: { width: 0, height: 0 } })
+      setError(err.message || 'The photo did not upload. Please try again.')
     } finally {
-      setIsProcessing(false)
+      setBusy('')
     }
   }
 
-  const handleRotate = () => {
-    if (!imageSrc) return
-    const newRotation = (rotation + 90) % 360
-    setRotation(newRotation)
+  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = '' // lets the same file be chosen again
+    if (!file) return
+    if (!file.type.startsWith('image/')) return setError('Please choose a photo (JPG or PNG).')
+    const url = URL.createObjectURL(file)
+    await upload(url, false)
+    URL.revokeObjectURL(url)
   }
 
-  const handleRemove = () => {
-    setImageSrc(null)
-    setThumbnailSrc(null)
-    setRotation(0)
-    setUploadError(null)
-    onImageCaptured({ url: '', thumbnail: '', dimensions: { width: 0, height: 0 } })
-  }
+  const src = image?.url || image?.thumbnail
 
   return (
-    <div className="space-y-2 w-full max-w-full">
-      <label className="block text-xs font-semibold text-[#17201D]">
-        Prescription / Document Image
-      </label>
+    <div className="space-y-2">
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={choose} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={choose} />
 
-      <input
-        type="file"
-        ref={fileInputRef}
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => e.target.files?.[0] && handleFileSelected(e.target.files[0])}
-      />
-      <input
-        type="file"
-        ref={cameraInputRef}
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => e.target.files?.[0] && handleFileSelected(e.target.files[0])}
-      />
-
-      {uploadError && (
-        <div className="p-3 bg-[#F8E9EC] border border-[#8F1D2C]/30 rounded-xl text-xs text-[#8F1D2C] flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold block">ImageKit CDN Upload Error:</span>
-            <span>{uploadError}</span>
-          </div>
+      {busy ? (
+        <div role="status" className="h-40 rounded-md border border-line bg-desk flex items-center justify-center gap-2 text-muted">
+          <Loader2 className="w-5 h-5 animate-spin" /> {busy}
         </div>
-      )}
-
-      {isProcessing ? (
-        <div className="h-32 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center gap-2 text-[#68736F]">
-          <Loader2 className="w-6 h-6 animate-spin text-[#8F1D2C]" />
-          <span className="text-xs font-semibold">Uploading to ImageKit Cloud CDN...</span>
-        </div>
-      ) : imageSrc ? (
-        <div className="relative rounded-xl border border-slate-200 bg-slate-50 p-2 overflow-hidden flex flex-col items-center gap-2 w-full">
-          <div className="max-h-48 w-full flex items-center justify-center overflow-hidden rounded-lg bg-white border border-slate-200">
-            <img
-              src={imageSrc}
-              alt="Prescription document"
-              className="max-h-48 object-contain rounded transition-transform duration-200"
-              style={{ transform: `rotate(${rotation}deg)` }}
-            />
+      ) : src ? (
+        <>
+          <button type="button" onClick={onZoom} aria-label="View the photo full size" className="block w-full rounded-md border border-line bg-desk p-2 cursor-zoom-in">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="The saved document" className="mx-auto max-h-64 lg:max-h-[58vh] object-contain" />
+          </button>
+          <div className="flex gap-4">
+            <button type="button" onClick={() => upload(src, true)} className="btn-text"><RotateCw className="w-4 h-4" /> Turn</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="btn-text"><Upload className="w-4 h-4" /> Replace</button>
+            <button type="button" onClick={() => onChange({ url: '', thumbnail: '' })} className="btn-text"><X className="w-4 h-4" /> Remove</button>
           </div>
-
-          <div className="flex items-center gap-2 w-full justify-between pt-1 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={handleRotate}
-              className="flex items-center gap-1 text-[11px] text-[#17201D] bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded-md transition-colors"
-            >
-              <RotateCw className="w-3 h-3 text-[#8F1D2C]" />
-              <span>Rotate</span>
-            </button>
-
-            <span className="text-[10px] text-[#20A878] font-bold flex items-center gap-1 truncate max-w-[180px]">
-              <Check className="w-3 h-3 shrink-0" /> ImageKit Uploaded
-            </span>
-
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="flex items-center gap-1 text-[11px] text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-md transition-colors"
-            >
-              <X className="w-3 h-3" />
-              <span>Remove</span>
-            </button>
-          </div>
-        </div>
+        </>
       ) : (
-        <div className="grid grid-cols-2 gap-2 w-full">
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            className="h-20 rounded-xl border border-dashed border-slate-300 hover:border-[#8F1D2C] bg-white hover:bg-slate-50 flex flex-col items-center justify-center gap-1.5 text-[#17201D] transition-all group"
-          >
-            <Camera className="w-5 h-5 text-[#8F1D2C] group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold">Take Photo</span>
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => cameraRef.current?.click()} className="h-28 rounded-md border-2 border-dashed border-line hover:border-rx flex flex-col items-center justify-center gap-2 font-semibold">
+            <Camera className="w-6 h-6 text-rx" /> Take a photo
           </button>
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="h-20 rounded-xl border border-dashed border-slate-300 hover:border-[#8F1D2C] bg-white hover:bg-slate-50 flex flex-col items-center justify-center gap-1.5 text-[#17201D] transition-all group"
-          >
-            <Upload className="w-5 h-5 text-[#8F1D2C] group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold">Upload File</span>
+          <button type="button" onClick={() => fileRef.current?.click()} className="h-28 rounded-md border-2 border-dashed border-line hover:border-rx flex flex-col items-center justify-center gap-2 font-semibold">
+            <Upload className="w-6 h-6 text-rx" /> Choose a photo
           </button>
         </div>
       )}
+      {error && <p role="alert" className="p-3 rounded-md bg-rx-wash text-rx-dark text-[15px]">{error}</p>}
     </div>
   )
 }

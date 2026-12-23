@@ -31,7 +31,7 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
     records.forEach((r) => {
       const dateStr = r.visitDate || r.prescriptionDate || r.createdAt
       if (dateStr) {
-        const year = new Date(dateStr).getFullYear()
+        const year = new Date(dateStr).getUTCFullYear()
         if (!isNaN(year)) yearsSet.add(year)
       }
     })
@@ -53,8 +53,8 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
       const dateStr = r.visitDate || r.prescriptionDate || r.createdAt
       if (!dateStr) return
       const date = new Date(dateStr)
-      if (date.getFullYear() === selectedYear) {
-        const m = date.getMonth()
+      if (date.getUTCFullYear() === selectedYear) {
+        const m = date.getUTCMonth()
         grouped[m].push(r)
       }
     })
@@ -63,13 +63,13 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
   }, [records, selectedYear])
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-xs space-y-4 w-full max-w-full min-w-0">
+    <div className="bg-white border border-line rounded-lg p-4 space-y-4 w-full max-w-full min-w-0">
       {/* Timeline Header & Year Selector */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-2 w-full">
+      <div className="flex items-center justify-between border-b border-line pb-3 gap-2 w-full">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <Calendar className="w-4 h-4 text-[#8F1D2C] shrink-0" />
-          <h3 className="font-bold text-xs uppercase tracking-wider text-[#17201D] truncate">
-            Medical History Timeline
+          <Calendar className="w-4 h-4 text-rx shrink-0" />
+          <h3 className="font-bold text-[15px] text-ink truncate">
+            By month
           </h3>
         </div>
 
@@ -79,10 +79,10 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
             <button
               key={year}
               onClick={() => setSelectedYear(year)}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-full border transition-all shrink-0 ${
+              className={`px-2.5 py-1 text-[15px] font-semibold rounded-md border transition-all shrink-0 ${
                 selectedYear === year
-                  ? 'bg-[#8F1D2C] text-white border-[#8F1D2C] font-bold shadow-xs'
-                  : 'bg-white text-[#68736F] border-slate-200 hover:text-[#17201D]'
+                  ? 'bg-rx text-white border-rx font-bold'
+                  : 'bg-white text-muted border-line hover:text-ink'
               }`}
             >
               {year}
@@ -92,7 +92,7 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
       </div>
 
       {/* Visual Timeline Spine */}
-      <div className="relative pl-5 sm:pl-6 space-y-4 before:absolute before:left-2 sm:before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 w-full min-w-0">
+      <div className="relative pl-5 sm:pl-6 space-y-4 before:absolute before:left-2 sm:before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-line w-full min-w-0">
         {MONTH_NAMES.map((monthName, monthIdx) => {
           const monthRecords = monthGroupedRecords[monthIdx] || []
           const hasRecords = monthRecords.length > 0
@@ -103,16 +103,16 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
               <div
                 className={`absolute -left-[20px] sm:-left-[21px] top-1 w-3 h-3 rounded-full border-2 transition-all ${
                   hasRecords
-                    ? 'bg-[#20A878] border-white ring-4 ring-[#E8F7F0]'
-                    : 'bg-white border-slate-300'
+                    ? 'bg-leaf border-white ring-2 ring-leaf'
+                    : 'bg-white border-muted'
                 }`}
               />
 
               <div className="flex items-start gap-2 sm:gap-3 w-full min-w-0">
                 {/* Month Name */}
                 <span
-                  className={`text-xs font-bold w-8 sm:w-9 pt-0.5 shrink-0 ${
-                    hasRecords ? 'text-[#8F1D2C] font-mono' : 'text-[#68736F]'
+                  className={`text-[15px] font-bold w-9 pt-0.5 shrink-0 ${
+                    hasRecords ? 'text-rx' : 'text-muted'
                   }`}
                 >
                   {monthName}
@@ -126,18 +126,18 @@ export function MedicalTimeline({ records, onSelectRecord }: MedicalTimelineProp
                         <button
                           key={rec._id}
                           onClick={() => onSelectRecord(rec)}
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-[#F8E9EC] border border-slate-200 hover:border-[#8F1D2C]/40 text-xs text-[#17201D] transition-all text-left group/btn shadow-xs max-w-full"
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white hover:bg-rx-wash border border-line hover:border-rx/40 text-[15px] text-ink transition-all text-left group/btn max-w-full"
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#8F1D2C] shrink-0" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-rx shrink-0" />
                           <span className="font-semibold truncate max-w-[110px] xs:max-w-[140px] sm:max-w-[200px]">
-                            {rec.patientName} ({rec.doctorName || rec.category})
+                            {rec.patientName}, {rec.testName || rec.doctorName || 'Prescription'}
                           </span>
-                          <ChevronRight className="w-3 h-3 text-[#68736F] group-hover/btn:text-[#8F1D2C] transition-colors shrink-0" />
+                          <ChevronRight className="w-3 h-3 text-muted group-hover/btn:text-rx transition-colors shrink-0" />
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <div className="h-4 border-b border-dashed border-slate-100" />
+                    <div className="h-4 border-b border-dashed border-line" />
                   )}
                 </div>
               </div>

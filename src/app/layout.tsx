@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from 'next';
+import { Anek_Bangla, Reenie_Beanie } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import './globals.css';
 
+// One family for both Bangla and Latin, so mixed sentences sit on the same line.
+const anek = Anek_Bangla({ subsets: ['bengali', 'latin'], variable: '--font-anek' });
+// Only used for the handwriting on the sample prescription.
+const hand = Reenie_Beanie({ weight: '400', subsets: ['latin'], variable: '--font-hand', preload: false });
+
 const SITE_URL = 'https://medicodocs-ab.vercel.app';
 const SITE_DESCRIPTION =
-  'Scan prescriptions & test reports with Gemini AI, keep structured medicine records, and ask an AI assistant grounded only in your own data.';
+  'Photograph a prescription or lab report and keep the medicines, doses and results typed out, searchable and ready for the next doctor. Free to use.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,7 +54,6 @@ export const viewport: Viewport = {
   themeColor: '#8F1D2C',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -57,9 +62,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${anek.variable} ${hand.variable}`} suppressHydrationWarning>
       <body
-        className="min-h-screen bg-[#F8F9F7] text-[#17201D] antialiased selection:bg-[#F8E9EC] selection:text-[#8F1D2C]"
+        className="min-h-screen"
         suppressHydrationWarning
       >
         <AuthProvider>
@@ -70,9 +75,9 @@ export default function RootLayout({
               style: {
                 background: '#FFFFFF',
                 color: '#17201D',
-                borderRadius: '0.75rem',
+                borderRadius: '6px',
                 border: '1px solid #E2E8F0',
-                fontSize: '0.875rem',
+                fontSize: '0.95rem',
                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
               },
             }}

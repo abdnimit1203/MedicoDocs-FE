@@ -11,9 +11,12 @@ import {
   onAuthStateChanged,
   setPersistence,
   browserLocalPersistence,
+  browserSessionPersistence,
+  sendPasswordResetEmail,
 } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
 import { fetchWithAuth } from '@/lib/api'
+import { clearAllChats } from '@/lib/chatStore'
 import { toast } from 'react-hot-toast'
 
 export interface IDbUser {
@@ -33,7 +36,8 @@ interface AuthContextType {
   authInitializing: boolean
   loading: boolean
   loginWithGoogle: () => Promise<void>
-  loginWithEmail: (email: string, pass: string) => Promise<void>
+  loginWithEmail: (email: string, pass: string, remember: boolean) => Promise<void>
+  resetPassword: (email: string) => Promise<void>
   registerWithEmail: (name: string, email: string, pass: string) => Promise<void>
   logout: () => Promise<void>
   getToken: () => Promise<string | null>
@@ -46,6 +50,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   loginWithGoogle: async () => {},
   loginWithEmail: async () => {},
+  resetPassword: async () => {},
   registerWithEmail: async () => {},
   logout: async () => {},
   getToken: async () => null,
@@ -77,10 +82,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    setPersistence(auth, browserLocalPersistence).catch((err) => {
-      console.warn('Firebase persistence warning:', err)
-    })
-
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser)
       setAuthInitializing(false)
@@ -106,8 +107,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const loginWithEmail = async (email: string, pass: string) => {
+  const resetPassword = (email: string) => sendPasswordResetEmail(auth, email)
+
+  const loginWithEmail = async (email: string, pass: string, remember: boolean) => {
     try {
+      // "Keep me signed in" off = the session ends when the browser closes.
+      await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence)
       const cred = await signInWithEmailAndPassword(auth, email, pass)
       if (cred.user) {
         await syncUserWithBackend(cred.user, { provider: 'password' })
@@ -133,14 +138,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      setUser(null)
-      setDbUser(null)
+      clearAllChats()
+      // Signed-in pages send the visitor to the sign-in page once this completes.
       await firebaseSignOut(auth)
-      toast.success('Signed out successfully.')
-      window.location.href = '/'
+      toast.success('Signed out')
     } catch (err) {
       console.error('Logout Error:', err)
-      window.location.href = '/'
+      toast.error('Could not sign out. Please try again.')
     }
   }
 
@@ -163,6 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading: authInitializing,
         loginWithGoogle,
         loginWithEmail,
+        resetPassword,
         registerWithEmail,
         logout,
         getToken,

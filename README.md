@@ -14,11 +14,14 @@
 
 ## 🌟 Key Features
 
-* 📱 **Mobile-First, Prescription-First UX:** Simplified nav (Overview / Prescriptions / Test Reports / AI Assistant / Profile) with a fixed bottom navigation bar and a bottom-right Floating Action Button (FAB) that asks just one question: Prescription or Test Report.
+* 📱 **Mobile-First, Prescription-First UX:** Four places: Records, Trends, Ask and Settings, with a bottom bar on phones. While editing, the photo sits next to the form so every line can be compared with the paper.
 * 🤖 **Gemini AI Prescription Intelligence:** Automatically extracts doctor details, specialties, clinic locations, a fully-editable structured `medicines[]` list (name, strength, frequency, duration, instructions), and clinical notes from uploaded document images.
 * 🧪 **Diagnostic Test Report Intelligence:** Specialized Gemini AI extraction for lab test parameters, measured values, reference ranges, and abnormal flags.
 * 💊 **Inline Medicine Editing + Search:** Every medicine row — AI-extracted or manually added — is editable in place. Each includes a "Search medicine" link that opens a Google search restricted to `medex.com.bd` in a new tab (name + strength when known); nothing is scraped or stored.
 * 💬 **AI Medical Assistant:** A chat tab that answers questions about your own stored prescriptions and test reports (English/Bangla/mixed) — grounded strictly in your MedicoDocs data, never invents facts, and clearly flags anything unclear or unavailable.
+* 🔑 **Your own AI key:** Settings lets a user add their own free Google AI Studio key when the shared one runs out.
+* 📈 **Trends:** The same lab test drawn across reports, next to the range printed on the report.
+* 🖨️ **Summary for a doctor:** `/summary` builds a printable page for one person straight from saved records, without AI.
 * 🛡️ **Review-Before-Save Safety Guarantee:** AI predictions populate local form fields for user review before explicitly saving to MongoDB. No silent autosaving.
 * 🔒 **Firebase Authentication:** User-isolated data vault with Google One-Tap Sign-In and Email/Password security.
 * ⚡ **ImageKit Cloud CDN:** Optimized cloud image uploads with Base64 fallback handling.

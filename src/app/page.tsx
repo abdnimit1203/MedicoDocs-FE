@@ -1,256 +1,183 @@
 'use client'
 
 import React, { useEffect } from 'react'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/context/AuthContext'
-import { Navbar } from '@/components/Navbar'
+import { AlertTriangle } from 'lucide-react'
 import { Footer } from '@/components/layout/Footer'
-import {
-  ShieldCheck,
-  FileText,
-  Users,
-  Clock,
-  LogIn,
-  UserPlus,
-  Lock,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-} from 'lucide-react'
+import { PaperPrescription } from '@/components/landing/PaperPrescription'
+import { SmoothScroll } from '@/components/landing/SmoothScroll'
+import { Navbar } from '@/components/Navbar'
+import { useAuth } from '@/context/AuthContext'
+
+const TYPED = [
+  { name: 'Paracetamol', strength: '500 mg', how: '1+1+1, after food', long: '5 days' },
+  { name: 'Omeprazole', strength: '20 mg', how: '1+0+1, before food', long: '14 days' },
+  { name: 'Losartan', strength: '50 mg', how: '1+0+0', long: null },
+]
+
+const QUESTIONS = [
+  {
+    q: 'Is it really free?',
+    a: 'Yes. Reading photos and answering questions uses Google’s Gemini through a key that everyone shares, so there is a daily limit for each person. If you reach it, you can add your own free Google key in Settings.',
+  },
+  {
+    q: 'What is an API key, and do I need one?',
+    a: 'It is a long password that lets MedicoDocs use Google’s AI on your behalf, with your own limit. You do not need one to start. If you add one, it is encrypted before it is stored and never shown again.',
+  },
+  {
+    q: 'Can it read a doctor’s handwriting?',
+    a: 'Often, but not always, and it can be wrong. Words it cannot read are marked, and nothing is saved until you have looked at it. Always compare medicines and doses with the paper.',
+  },
+  {
+    q: 'Can I use it without the AI?',
+    a: 'Yes. You can type records in yourself, keep the photo with them, and use search, trends and the printed summary. None of those send anything to Google’s AI.',
+  },
+]
+
+function TypedRecord() {
+  return (
+    <div className="bg-white rounded-lg border border-line shadow-sheet p-4 sm:p-5">
+      <p className="font-bold text-[17px]">Dr. Farhana Islam</p>
+      <p className="text-[15px] text-muted">Rahima Khatun, 14/11/2026</p>
+      <ul className="mt-2 divide-y divide-line border-t border-line text-[15px]">
+        {TYPED.map((m) => (
+          <li key={m.name} className="py-2">
+            <div className="flex justify-between gap-3">
+              <span><span className="font-semibold">{m.name}</span> {m.strength}</span>
+              {m.long && <span className="text-muted whitespace-nowrap">{m.long}</span>}
+            </div>
+            <span className="text-muted">{m.how}</span>
+            {!m.long && (
+              <span className="mt-1 flex items-center gap-1.5 px-2 py-1 rounded bg-unsure-wash text-unsure text-sm">
+                <AlertTriangle aria-hidden className="w-4 h-4 shrink-0" /> How long? Check the paper
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export default function Home() {
   const { user, authInitializing } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (user && !authInitializing) {
-      router.replace('/dashboard')
-    }
+    if (user && !authInitializing) router.replace('/dashboard')
   }, [user, authInitializing, router])
 
   return (
-    <div className="min-h-screen bg-[#F5F6FA] text-[#17201D] font-sans flex flex-col justify-between w-full max-w-full overflow-x-hidden relative">
-      {/* Background Soft Radial Glow Orbs */}
-      <div className="absolute top-12 left-1/4 -translate-x-1/2 w-72 h-72 sm:w-96 sm:h-96 bg-rose-400/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-20 right-1/4 translate-x-1/2 w-72 h-72 sm:w-96 sm:h-96 bg-teal-400/15 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen flex flex-col overflow-x-clip">
+      <SmoothScroll />
+      <Navbar />
 
-      <div className="flex-1 relative z-10">
-        <Navbar />
-
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-16 space-y-10 sm:space-y-14 w-full min-w-0">
-          {/* Hero Showcase Section */}
-          <section className="space-y-6 text-center">
-            {/* 3D Floating Dashboard Frame Showcase */}
-            <div className="relative max-w-2xl mx-auto">
-              <div className="absolute -inset-2 bg-gradient-to-r from-rose-400/20 via-slate-100 to-teal-400/20 rounded-3xl blur-xl opacity-70" />
-              <div className="relative bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden text-left p-3 sm:p-5 space-y-3">
-                {/* Browser Frame Top Bar */}
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 text-[11px] text-[#68736F]">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                    <span className="font-bold text-slate-700 ml-1">MedicoDocs.ab</span>
-                  </div>
-                  <span className="font-bold text-[#8F1D2C] bg-rose-50 px-2 py-0.5 rounded-full text-[10px]">Dashboard</span>
-                </div>
-
-                {/* Dashboard Showcase Content Mock */}
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="bg-[#F8E9EC]/70 p-2.5 rounded-xl border border-[#8F1D2C]/15">
-                    <span className="text-[10px] text-[#68736F] font-bold block">Total Prescriptions</span>
-                    <span className="text-base font-extrabold text-[#8F1D2C]">28 Records</span>
-                  </div>
-                  <div className="bg-[#E6F4F2]/70 p-2.5 rounded-xl border border-[#3B988E]/15">
-                    <span className="text-[10px] text-[#68736F] font-bold block">Family Profiles</span>
-                    <span className="text-base font-extrabold text-[#3B988E]">5 Members</span>
-                  </div>
-                </div>
-
-                {/* Recent Table Mock */}
-                <div className="border border-slate-100 rounded-xl overflow-hidden text-[11px]">
-                  <div className="bg-slate-50 p-2 font-bold text-[#68736F] border-b border-slate-100 flex justify-between">
-                    <span>Prescriptions</span>
-                    <span>Doctor / Date</span>
-                  </div>
-                  <div className="divide-y divide-slate-100 bg-white">
-                    <div className="p-2 flex justify-between items-center">
-                      <span className="font-semibold text-[#17201D]">General Routine Checkup</span>
-                      <span className="text-slate-400">Dr. Jenkins • Jul 14</span>
-                    </div>
-                    <div className="p-2 flex justify-between items-center bg-slate-50/50">
-                      <span className="font-semibold text-[#17201D]">CBC Lab Test Report</span>
-                      <span className="text-slate-400">Quest Lab • Jun 28</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+      <main className="flex-1">
+        {/* The paper, and what it becomes */}
+        <section className="max-w-6xl mx-auto px-4 pt-10 sm:pt-16 pb-16 sm:pb-24 grid lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-14 items-center">
+          <div>
+            <h1 className="text-[2.6rem] sm:text-6xl font-bold leading-[1.04] tracking-tight">
+              Get your family’s prescriptions out of the plastic file.
+            </h1>
+            <p className="mt-5 text-lg sm:text-xl text-muted max-w-[34rem]">
+              Photograph a prescription or lab report. MedicoDocs types out the medicines, doses and results, so you can
+              check them, find them again and show them to the next doctor.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/register" className="btn-primary px-6 min-h-12 text-[17px]">Create a free account</Link>
+              <Link href="/login" className="btn-plain px-6 min-h-12 text-[17px]">Sign in</Link>
             </div>
+          </div>
 
-            {/* Hero Main Copy */}
-            <div className="max-w-xl mx-auto space-y-4 pt-2">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-slate-200 shadow-2xs text-[11px] font-extrabold tracking-wider uppercase">
-                <span className="text-[#8F1D2C]">MEDICO</span>
-                <span className="text-[#3B988E]">DOCS</span>
-                <span className="text-slate-500 font-bold">BY AB</span>
-              </div>
+          <div className="relative max-w-xl mx-auto w-full sm:pb-52 sm:pr-10">
+            <div className="-rotate-[1.4deg]"><PaperPrescription /></div>
+            <div className="relative -mt-6 ml-auto w-[88%] sm:absolute sm:mt-0 sm:bottom-0 sm:-right-2 sm:w-[18rem]"><TypedRecord /></div>
+          </div>
+        </section>
 
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#17201D] leading-tight">
-                Organize Your Medical Records & <span className="text-[#8F1D2C]">Prescriptions</span>
-              </h1>
-
-              <p className="text-xs sm:text-sm font-medium text-[#68736F] max-w-md mx-auto leading-relaxed">
-                A private medical vault for you and your family. Keep reports, doctor visit notes, and prescriptions organized in one timeline.
-              </p>
-
-              {/* Primary Action Buttons */}
-              <div className="flex flex-row items-center justify-center gap-3 pt-2 max-w-sm mx-auto w-full">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center justify-center gap-2 px-5 sm:px-7 py-3 bg-[#8F1D2C] hover:bg-[#741522] text-white font-bold text-xs sm:text-sm rounded-full shadow-md transition-all hover:scale-105"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>Sign In to Vault</span>
-                </Link>
-
-                <Link
-                  href="/register"
-                  className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 bg-white hover:bg-slate-50 border-2 border-[#3B988E] text-[#3B988E] font-bold text-xs sm:text-sm rounded-full transition-all hover:scale-105"
-                >
-                  <UserPlus className="w-4 h-4 text-[#3B988E]" />
-                  <span>Create Account</span>
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* Quick Trust & Proof Bar Section */}
-          <section className="space-y-4 pt-2">
-            {/* 3 Horizontal Badges */}
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-slate-200 shadow-2xs text-xs font-semibold">
-                <div className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                  <Lock className="w-3.5 h-3.5" />
-                </div>
-                <span>End-to-End Encryption</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 ml-1">
-                  -65%
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-slate-200 shadow-2xs text-xs font-semibold">
-                <div className="w-6 h-6 rounded-lg bg-teal-100 text-[#3B988E] flex items-center justify-center shrink-0">
-                  <Users className="w-3.5 h-3.5" />
-                </div>
-                <span>Multi-Profile Support</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-[#3B988E] ml-1">
-                  +30%
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-slate-200 shadow-2xs text-xs font-semibold">
-                <div className="w-6 h-6 rounded-lg bg-teal-100 text-[#3B988E] flex items-center justify-center shrink-0">
-                  <Clock className="w-3.5 h-3.5" />
-                </div>
-                <span>Timeline Visualization</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-[#3B988E] ml-1">
-                  +30%
-                </span>
-              </div>
-            </div>
-
-            <div className="text-center space-y-1">
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#17201D]">
-                Quick Trust & Proof Bar
-              </h2>
-              <p className="text-xs text-[#68736F]">
-                Simple, secure, and accessible whenever you visit a doctor.
+        {/* Asking */}
+        <section className="bg-white border-y border-line">
+          <div className="max-w-6xl mx-auto px-4 py-16 sm:py-24 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+            <div>
+              <h2 className="text-3xl sm:text-4xl font-bold leading-tight">“What was that tablet she took last winter?”</h2>
+              <p className="mt-4 text-lg text-muted max-w-prose">
+                Ask in English, বাংলা or both. Answers come only from the records you saved, and each one links back to
+                the prescription or report it came from. If it is not in your records, it says so.
               </p>
             </div>
-          </section>
-
-          {/* 4 Feature Cards Vertical Stack */}
-          <section className="space-y-4">
-            {/* Card 1: Medical Records */}
-            <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2.5 hover:border-[#8F1D2C]/30 transition-all">
-              <div className="w-12 h-12 rounded-2xl bg-[#F8E9EC] text-[#8F1D2C] flex items-center justify-center font-bold shadow-2xs">
-                <FileText className="w-6 h-6" />
-              </div>
-              <h3 className="font-extrabold text-base sm:text-lg text-[#17201D]">
-                Medical Records
-              </h3>
-              <p className="text-xs sm:text-sm text-[#68736F] leading-relaxed">
-                Keep prescriptions, lab reports, and medical documents organized in one place.
+            <div className="border border-line rounded-lg p-5 sm:p-6 text-[17px] leading-relaxed">
+              <p className="ml-auto w-fit max-w-[88%] px-4 py-2.5 rounded-lg bg-desk">আম্মুর গ্যাসের ওষুধটা কখন খেতে বলেছিল?</p>
+              <p className="mt-5">
+                ১৪/১১/২০২৬ তারিখের প্রেসক্রিপশনে <strong>Omeprazole 20 mg</strong> সকালে ১টা আর রাতে ১টা, খাবারের আগে,
+                ১৪ দিন খেতে লেখা আছে।{' '}
+                <span className="px-1.5 rounded bg-leaf-wash text-leaf-dark text-[13px] font-semibold">1</span>
               </p>
-            </div>
-
-            {/* Card 2: Secure & Private */}
-            <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2.5 hover:border-[#3B988E]/30 transition-all">
-              <div className="w-12 h-12 rounded-2xl bg-[#E6F4F2] text-[#3B988E] flex items-center justify-center font-bold shadow-2xs">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="font-extrabold text-base sm:text-lg text-[#17201D]">
-                Secure & Private
-              </h3>
-              <p className="text-xs sm:text-sm text-[#68736F] leading-relaxed">
-                Your medical data is strictly isolated and encrypted per user account.
+              <p className="mt-3 text-[15px] text-muted">
+                <span className="font-semibold text-leaf-dark">1</span> Dr. Farhana Islam, 14/11/2026
               </p>
+              <p className="mt-5 pt-3 border-t border-line text-sm text-muted">Example conversation</p>
             </div>
+          </div>
+        </section>
 
-            {/* Card 3: For You & Family */}
-            <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2.5 hover:border-[#8F1D2C]/30 transition-all">
-              <div className="w-12 h-12 rounded-2xl bg-[#F8E9EC] text-[#8F1D2C] flex items-center justify-center font-bold shadow-2xs">
-                <Users className="w-6 h-6" />
-              </div>
-              <h3 className="font-extrabold text-base sm:text-lg text-[#17201D]">
-                For You & Family
-              </h3>
-              <p className="text-xs sm:text-sm text-[#68736F] leading-relaxed">
-                Manage health records for Self, Father, Mother, Wife, Husband, Child, and Sibling.
-              </p>
+        {/* At the doctor's */}
+        <section className="max-w-6xl mx-auto px-4 py-16 sm:py-24">
+          <h2 className="text-3xl sm:text-4xl font-bold leading-tight max-w-2xl">For the ten minutes you get with a new doctor</h2>
+          <div className="mt-10 grid md:grid-cols-3 gap-x-10 gap-y-8 text-lg">
+            <div className="border-t-2 border-ink pt-4">
+              <h3 className="font-bold">One page to hand over</h3>
+              <p className="mt-1.5 text-muted">Past prescriptions and out-of-range results for one person, ready to print or save as a PDF.</p>
             </div>
-
-            {/* Card 4: Timeline & History with Overlapping Floating Calendar Widget */}
-            <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-2.5 hover:border-[#3B988E]/30 transition-all relative overflow-hidden">
-              <div className="w-12 h-12 rounded-2xl bg-[#E6F4F2] text-[#3B988E] flex items-center justify-center font-bold shadow-2xs">
-                <Clock className="w-6 h-6" />
-              </div>
-              <h3 className="font-extrabold text-base sm:text-lg text-[#17201D]">
-                Timeline & History
-              </h3>
-              <p className="text-xs sm:text-sm text-[#68736F] leading-relaxed max-w-sm">
-                Quickly review visit history month-by-month and track health progress over time.
-              </p>
-
-              {/* Floating Mini Calendar Card Widget matching reference screenshot */}
-              <div className="sm:absolute bottom-4 right-4 mt-4 sm:mt-0 bg-white border border-slate-200 rounded-2xl p-3 shadow-lg max-w-[210px] ml-auto text-[10px]">
-                <div className="flex items-center justify-between font-bold text-[#17201D] mb-1.5 pb-1 border-b border-slate-100">
-                  <span>Calendar 2026</span>
-                  <div className="flex items-center gap-1 text-slate-400">
-                    <ChevronLeft className="w-3 h-3" />
-                    <ChevronRight className="w-3 h-3" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 text-center font-medium text-slate-400 text-[9px] mb-1">
-                  <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 text-center font-bold text-[#17201D] text-[10px]">
-                  <span className="text-slate-300">28</span><span className="text-slate-300">29</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
-                  <span>6</span><span>7</span><span>8</span><span className="w-5 h-5 rounded-full bg-[#8F1D2C] text-white flex items-center justify-center mx-auto">9</span><span>10</span><span>11</span><span>12</span>
-                  <span>13</span><span>14</span><span className="w-5 h-5 rounded-full bg-[#E6F4F2] text-[#3B988E] flex items-center justify-center mx-auto">15</span><span>16</span><span>17</span><span>18</span><span>19</span>
-                  <span>20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span><span>26</span>
-                </div>
-              </div>
+            <div className="border-t-2 border-ink pt-4">
+              <h3 className="font-bold">The same test over time</h3>
+              <p className="mt-1.5 text-muted">Haemoglobin, creatinine, blood sugar. See each result as a line, next to the range printed on the report.</p>
             </div>
-          </section>
-        </main>
-      </div>
+            <div className="border-t-2 border-ink pt-4">
+              <h3 className="font-bold">Everyone in one account</h3>
+              <p className="mt-1.5 text-muted">Parents, children, yourself. Pick a person to see only their records.</p>
+            </div>
+          </div>
+        </section>
 
-      {/* Signature Footer */}
+        {/* Privacy, plainly */}
+        <section className="bg-leaf-dark text-white">
+          <div className="max-w-6xl mx-auto px-4 py-16 sm:py-24 grid lg:grid-cols-[1fr_1.6fr] gap-10">
+            <h2 className="text-3xl sm:text-4xl font-bold leading-tight">Where your records go</h2>
+            <dl className="divide-y divide-white/25 text-lg">
+              <div className="pb-5">
+                <dt className="font-bold">Your account</dt>
+                <dd className="mt-1 text-white/85">Records are tied to your sign-in, and other users cannot open them. You can download or delete them whenever you like.</dd>
+              </div>
+              <div className="py-5">
+                <dt className="font-bold">Google’s AI, only when you ask</dt>
+                <dd className="mt-1 text-white/85">A photo is sent when you press “Read the photo”, and matching records when you ask a question. On free keys, Google may keep and review what it receives.</dd>
+              </div>
+              <div className="pt-5">
+                <dt className="font-bold">Not a doctor</dt>
+                <dd className="mt-1 text-white/85">MedicoDocs keeps and finds what your doctors wrote. It does not diagnose or change a dose.</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <section className="max-w-3xl mx-auto px-4 py-16 sm:py-24">
+          <h2 className="text-3xl sm:text-4xl font-bold">Questions</h2>
+          <div className="mt-6 border-y border-line divide-y divide-line">
+            {QUESTIONS.map(({ q, a }) => (
+              <details key={q} className="group py-4">
+                <summary className="cursor-pointer list-none flex justify-between gap-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <span aria-hidden className="text-2xl leading-none text-rx group-open:rotate-45 transition-transform">+</span>
+                </summary>
+                <p className="mt-2 pr-8 text-lg text-muted">{a}</p>
+              </details>
+            ))}
+          </div>
+          <Link href="/register" className="btn-primary mt-10 px-6 min-h-12 text-[17px]">Create a free account</Link>
+        </section>
+      </main>
+
       <Footer />
     </div>
   )
