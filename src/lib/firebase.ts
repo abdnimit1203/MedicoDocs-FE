@@ -17,4 +17,21 @@ export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
 googleProvider.setCustomParameters({ prompt: 'select_account' })
 
+/**
+ * Loads Google's sign-in files before the button is pressed. On desktop, Firebase
+ * only starts loading them after the click, and if that takes more than a few
+ * seconds the browser blocks the window as an unasked-for pop-up. Phones already
+ * load them early. There is no public call for this, so failing is harmless:
+ * the button then works the way it did before.
+ */
+export async function prepareGoogleWindow(): Promise<void> {
+  try {
+    await auth.authStateReady()
+    const inner = auth as unknown as { _popupRedirectResolver?: { _initialize(a: unknown): Promise<unknown> } }
+    await inner._popupRedirectResolver?._initialize(auth)
+  } catch (err) {
+    console.warn('Google sign-in could not be prepared early:', err)
+  }
+}
+
 export default app

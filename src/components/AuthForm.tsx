@@ -8,6 +8,7 @@ import { FcGoogle } from 'react-icons/fc'
 import { Brand } from '@/components/Brand'
 import { Footer } from '@/components/layout/Footer'
 import { useAuth } from '@/context/AuthContext'
+import { prepareGoogleWindow } from '@/lib/firebase'
 
 const MESSAGES: Record<string, string> = {
   'auth/invalid-credential': 'That email and password do not match. Check them and try again.',
@@ -18,7 +19,7 @@ const MESSAGES: Record<string, string> = {
   'auth/weak-password': 'Use a password of at least 6 characters.',
   'auth/too-many-requests': 'Too many attempts. Wait a few minutes, or reset your password.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
-  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
+  'auth/popup-blocked': 'The Google window did not open. Press the button once more. If it still does not open, allow pop-ups for this site.',
 }
 
 const CANCELLED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']
@@ -37,6 +38,15 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'admin' }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [googleReady, setGoogleReady] = useState(false)
+
+  useEffect(() => {
+    // Wait for Google's files, but never keep the button locked for long.
+    const ready = () => setGoogleReady(true)
+    const timer = setTimeout(ready, 12000)
+    prepareGoogleWindow().then(ready)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     // The admin page shows this form itself and swaps it out after sign-in.
@@ -98,10 +108,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'admin' }) {
           <button
             type="button"
             onClick={() => run(loginWithGoogle)}
-            disabled={busy}
+            disabled={busy || !googleReady}
             className="btn-plain w-full"
           >
-            <FcGoogle className="w-5 h-5" />
+            {googleReady ? <FcGoogle className="w-5 h-5" /> : <Loader2 className="w-5 h-5 animate-spin" />}
             Continue with Google
           </button>
 
